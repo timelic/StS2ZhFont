@@ -1,0 +1,11 @@
+{
+  "id": "StS2ZhFont",
+  "name": "中文字体优化（按英文风格匹配）",
+  "author": "timel",
+  "description": "按界面原有英文字体风格替换简体中文字体，并启用 MSDF 提升高分辨率清晰度。仅影响视觉效果。",
+  "version": "v0.1.1",
+  "has_pck": false,
+  "has_dll": true,
+  "min_game_version": "0.107.1",
+  "affects_gameplay": false
+}

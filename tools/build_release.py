@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Build the minimal Steam Workshop-ready StS2ZhFont package.
+
+The three shipped fonts are converted from TTF to WOFF without subsetting.
+WOFF is lossless, supported by Godot's runtime font loader, and keeps every
+glyph available while substantially reducing the download size.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT / "src" / "StS2ZhFont" / "StS2ZhFont.csproj"
+FONT_OUTPUT = ROOT / "fonts" / "release"
+RELEASE_DIRECTORY = ROOT / "release" / "StS2ZhFont"
+WORKSHOP_DIRECTORY = ROOT / "workshop" / "StS2ZhFont"
+WORKSHOP_CONTENT_DIRECTORY = WORKSHOP_DIRECTORY / "content"
+WORKSHOP_ASSET_DIRECTORY = ROOT / "assets" / "workshop"
+BUILD_OUTPUT = ROOT / "src" / "StS2ZhFont" / "bin" / "Release" / "net9.0"
+
+FONTS = {
+    ROOT / "fonts" / "SourceHanSerifSC-Regular.ttf": "SourceHanSerifSC-Regular.woff",
+    ROOT / "fonts" / "generated" / "KreonBold-ZhenKaiGB-Composite.ttf": "KreonBold-ZhenKaiGB-Composite.woff",
+    ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted.ttf": "NanXiChuXiaSong-Shifted.woff",
+}
+
+PACKAGE_FILES = (
+    "StS2ZhFont.dll",
+    "metadata.json",
+    "SourceHanSerifSC-Regular.woff",
+    "KreonBold-ZhenKaiGB-Composite.woff",
+    "NanXiChuXiaSong-Shifted.woff",
+    "THIRD_PARTY_NOTICES.md",
+    "OFL-1.1.txt",
+)
+
+
+def run(command: list[str]) -> None:
+    print("+", " ".join(command), flush=True)
+    subprocess.run(command, check=True, cwd=ROOT)
+
+
+def require_fonttools() -> None:
+    try:
+        import fontTools  # noqa: F401
+    except ModuleNotFoundError as exception:
+        raise SystemExit(
+            "FontTools is required. Run this script with the FontTools environment "
+            "described in README.md."
+        ) from exception
+
+
+def build_woff_fonts() -> None:
+    FONT_OUTPUT.mkdir(parents=True, exist_ok=True)
+    for source, destination_name in FONTS.items():
+        if not source.is_file():
+            raise SystemExit(f"Required font is missing: {source}")
+        destination = FONT_OUTPUT / destination_name
+        run(
+            [
+                sys.executable,
+                "-m",
+                "fontTools.subset",
+                "--flavor=woff",
+                f"--output-file={destination}",
+                str(source),
+                "*",
+                "--layout-features=*",
+                "--name-IDs=*",
+                "--name-legacy",
+                "--glyph-names",
+                "--symbol-cmap",
+                "--notdef-glyph",
+                "--notdef-outline",
+                "--recommended-glyphs",
+            ]
+        )
+
+
+def build_mod() -> None:
+    dotnet = os.environ.get("DOTNET", "dotnet")
+    run([dotnet, "build", str(PROJECT), "--configuration", "Release", "--nologo", "--verbosity", "minimal"])
+
+
+def stage_release_package() -> None:
+    if RELEASE_DIRECTORY.exists():
+        shutil.rmtree(RELEASE_DIRECTORY)
+    RELEASE_DIRECTORY.mkdir(parents=True)
+
+    sources = {
+        "StS2ZhFont.dll": BUILD_OUTPUT / "StS2ZhFont.dll",
+        "metadata.json": BUILD_OUTPUT / "metadata.json",
+        "SourceHanSerifSC-Regular.woff": BUILD_OUTPUT / "SourceHanSerifSC-Regular.woff",
+        "KreonBold-ZhenKaiGB-Composite.woff": BUILD_OUTPUT / "KreonBold-ZhenKaiGB-Composite.woff",
+        "NanXiChuXiaSong-Shifted.woff": BUILD_OUTPUT / "NanXiChuXiaSong-Shifted.woff",
+        "THIRD_PARTY_NOTICES.md": ROOT / "THIRD_PARTY_NOTICES.md",
+        "OFL-1.1.txt": ROOT / "OFL-1.1.txt",
+    }
+    for destination_name, source in sources.items():
+        if not source.is_file():
+            raise SystemExit(f"Expected build output is missing: {source}")
+        shutil.copy2(source, RELEASE_DIRECTORY / destination_name)
+
+    manifest_lines = []
+    for filename in PACKAGE_FILES:
+        data = (RELEASE_DIRECTORY / filename).read_bytes()
+        manifest_lines.append(f"{hashlib.sha256(data).hexdigest()}  {filename}")
+    (RELEASE_DIRECTORY / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+
+
+def prepare_workshop_image(source: Path, destination: Path, max_width: int) -> None:
+    """Create a Steam-compliant, indexed PNG under the 1 MiB backend limit."""
+    if not source.is_file():
+        raise SystemExit(f"Workshop source image is missing: {source}")
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as temporary_directory:
+        intermediate = Path(temporary_directory) / "image.png"
+        run(
+            [
+                "magick",
+                str(source),
+                "-resize",
+                f"{max_width}x>",
+                "-strip",
+                "-define",
+                "png:compression-level=9",
+                str(intermediate),
+            ]
+        )
+        run(
+            [
+                "pngquant",
+                "--force",
+                "--quality=65-90",
+                "--speed=1",
+                "--output",
+                str(destination),
+                str(intermediate),
+            ]
+        )
+
+    if destination.stat().st_size >= 1024 * 1024:
+        raise SystemExit(f"Workshop image exceeds 1 MiB: {destination}")
+
+
+def stage_workshop_workspace() -> None:
+    if not WORKSHOP_DIRECTORY.is_dir():
+        raise SystemExit(f"Workshop configuration is missing: {WORKSHOP_DIRECTORY}")
+
+    if WORKSHOP_CONTENT_DIRECTORY.exists():
+        shutil.rmtree(WORKSHOP_CONTENT_DIRECTORY)
+    shutil.copytree(RELEASE_DIRECTORY, WORKSHOP_CONTENT_DIRECTORY)
+
+    prepare_workshop_image(
+        WORKSHOP_ASSET_DIRECTORY / "cover.jpg",
+        WORKSHOP_DIRECTORY / "image.png",
+        max_width=768,
+    )
+    previews_directory = WORKSHOP_DIRECTORY / "previews"
+    if previews_directory.exists():
+        shutil.rmtree(previews_directory)
+    prepare_workshop_image(
+        WORKSHOP_ASSET_DIRECTORY / "preview1.png",
+        previews_directory / "combat.png",
+        max_width=1600,
+    )
+    prepare_workshop_image(
+        WORKSHOP_ASSET_DIRECTORY / "preview2.png",
+        previews_directory / "character-select.png",
+        max_width=1600,
+    )
+
+
+def print_summary() -> None:
+    print("\nRelease package:")
+    total = 0
+    for path in sorted(RELEASE_DIRECTORY.iterdir()):
+        size = path.stat().st_size
+        total += size
+        print(f"  {size / 1024 / 1024:6.2f} MiB  {path.name}")
+    print(f"  {total / 1024 / 1024:6.2f} MiB  total")
+
+
+def main() -> None:
+    require_fonttools()
+    build_woff_fonts()
+    build_mod()
+    stage_release_package()
+    stage_workshop_workspace()
+    print_summary()
+
+
+if __name__ == "__main__":
+    main()

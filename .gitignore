@@ -1,0 +1,21 @@
+# macOS and local diagnostic files
+.DS_Store
+*.log
+
+# .NET build intermediates and outputs
+**/bin/
+**/obj/
+
+# Generated release and Steam upload payloads
+/release/
+/workshop/StS2ZhFont/content/
+/workshop/StS2ZhFont/image.png
+/workshop/StS2ZhFont/previews/
+
+# Local game extraction and Steam item identity
+/extracted/
+/workshop/StS2ZhFont/mod_id.txt
+
+# Upstream reference repositories are kept as independent local clones.
+/reference/St2ChineseFontFix/
+/reference/ZHFontMod/
