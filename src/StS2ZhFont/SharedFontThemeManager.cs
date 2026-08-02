@@ -36,9 +36,6 @@ internal static class SharedFontThemeManager
     private static readonly Dictionary<string, FontFile> LoadedFonts =
         new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<FontMutation> Mutations = new();
-    private static readonly HashSet<string> MsdfConfiguredFonts =
-        new(StringComparer.OrdinalIgnoreCase);
-
     private static bool installAttempted;
     private static bool installed;
 
@@ -114,25 +111,24 @@ internal static class SharedFontThemeManager
 
         string fontPath = Path.Combine(modDirectory, filename);
         FontFile loaded = new();
-        ConfigureMsdf(loaded, fontPath);
         Error error = loaded.LoadDynamicFont(fontPath);
         if (error != Error.Ok)
         {
             throw new InvalidOperationException($"Could not load {fontPath}: {error}");
         }
 
+        ConfigureMsdf(loaded);
         LoadedFonts.Add(filename, loaded);
         return loaded;
     }
 
-    private static void ConfigureMsdf(FontFile fontFile, string fontPath)
+    private static void ConfigureMsdf(FontFile fontFile)
     {
         // The FontFile is still unused at this point, so no ClearCache or
         // scene-tree refresh is needed after configuring the import settings.
         fontFile.MultichannelSignedDistanceField = true;
         fontFile.MsdfPixelRange = Math.Max(fontFile.MsdfPixelRange, TargetMsdfPixelRange);
         fontFile.MsdfSize = Math.Max(fontFile.MsdfSize, TargetMsdfSize);
-        MsdfConfiguredFonts.Add(fontPath);
     }
 
     private static void RestoreOriginals()
