@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Godot;
+using MegaCrit.Sts2.Core.Localization;
 using HarmonyLib;
 using MegaCrit.Sts2.addons.mega_text;
 
@@ -48,7 +49,12 @@ internal static class RichTextCjkSpacing
 
     internal static string AddFallbackSpacing(string text)
     {
-        if (string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(text)
+            || !string.Equals(
+                LocManager.Instance?.Language,
+                SharedFontThemeManager.ChineseLanguageCode,
+                StringComparison.OrdinalIgnoreCase)
+            || !MayContainColourBoundary(text))
         {
             return text;
         }
@@ -84,6 +90,43 @@ internal static class RichTextCjkSpacing
                 $"{match.Groups["value"].Value}{match.Groups["close"].Value}{ReverseBoundarySpace}"
                 + $"{match.Groups["open"].Value}{match.Groups["han"].Value}");
     }
+
+    private static bool MayContainColourBoundary(string text)
+    {
+        if (text.IndexOf('[') < 0)
+        {
+            return false;
+        }
+
+        bool containsHan = false;
+        bool containsAsciiValue = false;
+        foreach (char character in text)
+        {
+            if (IsHan(character))
+            {
+                containsHan = true;
+            }
+            else if (character is >= '0' and <= '9'
+                or >= 'A' and <= 'Z'
+                or >= 'a' and <= 'z'
+                or '-' or '%' or '+' or '\u2212')
+            {
+                containsAsciiValue = true;
+            }
+
+            if (containsHan && containsAsciiValue)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsHan(char character) =>
+        character is >= '\u3400' and <= '\u4DBF'
+            or >= '\u4E00' and <= '\u9FFF'
+            or >= '\uF900' and <= '\uFAFF';
 }
 
 [HarmonyPatch(typeof(RichTextLabel), nameof(RichTextLabel.SetText))]
