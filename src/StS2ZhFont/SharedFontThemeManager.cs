@@ -203,28 +203,3 @@ internal static class LocManagerTriggerLocaleChangeFontPatch
     private static void Prefix(MegaCrit.Sts2.Core.Localization.LocManager __instance) =>
         SharedFontThemeManager.SynchronizeLanguage(__instance.Language);
 }
-
-[HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Localization.Fonts.FontManager), nameof(MegaCrit.Sts2.Core.Localization.Fonts.FontManager.NeedsFontSubstitution))]
-internal static class FontManagerNeedsSubstitutionPatch
-{
-    private static void Postfix(string language, ref bool __result)
-    {
-        if (!string.Equals(language, SharedFontThemeManager.ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        // Normally TriggerLocaleChange installs the resources before any UI
-        // callback.  This fallback also covers a late-loaded mod or a scene
-        // that is created before the first locale notification.
-        if (!SharedFontThemeManager.IsInstalled)
-        {
-            SharedFontThemeManager.SynchronizeLanguage(language);
-        }
-
-        if (SharedFontThemeManager.IsInstalled)
-        {
-            __result = false;
-        }
-    }
-}

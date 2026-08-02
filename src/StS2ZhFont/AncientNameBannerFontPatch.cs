@@ -1,15 +1,17 @@
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.Fonts;
 
 namespace StS2ZhFont;
 
 /// <summary>
-/// Keeps the one tight Ancient-name layout correction that cannot be expressed
-/// on the shared Spectral resource without moving every Spectral label.
+/// Prevents the game's per-control Chinese override from hiding the installed
+/// shared fonts. Also keeps the one Ancient-name layout correction that cannot
+/// be expressed on the shared Spectral resource without moving every label.
 /// </summary>
 [HarmonyPatch(typeof(FontControlUtils), nameof(FontControlUtils.ApplyLocaleFontSubstitution))]
-internal static class AncientNameBannerFontPatch
+internal static class SharedThemeFontControlPatch
 {
     private const float BaselineOffset = -0.40f;
     private const string SpectralReplacement = "NanXiChuXiaSong-Shifted.woff";
@@ -18,16 +20,38 @@ internal static class AncientNameBannerFontPatch
 
     private static bool Prefix(Control control, StringName themeFontName)
     {
-        if (!SharedFontThemeManager.IsInstalled
-            || !IsAncientNameTitle(control))
+        if (!SharedFontThemeManager.IsInstalled)
         {
+            string? language = LocManager.Instance?.Language;
+            if (string.Equals(
+                language,
+                SharedFontThemeManager.ChineseLanguageCode,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                SharedFontThemeManager.SynchronizeLanguage(
+                    SharedFontThemeManager.ChineseLanguageCode);
+            }
+        }
+
+        if (!SharedFontThemeManager.IsInstalled)
+        {
+            // The shared install failed, or this is not Simplified Chinese.
+            // Let the game perform its normal locale substitution.
             return true;
+        }
+
+        if (!IsAncientNameTitle(control))
+        {
+            // The shared theme already supplies the replacement. Running the
+            // original method would add the game's native Chinese font as a
+            // per-control override and hide that shared replacement.
+            return false;
         }
 
         FontFile? replacement = SharedFontThemeManager.GetLoadedReplacement(SpectralReplacement);
         if (replacement is null)
         {
-            return true;
+            return false;
         }
 
         titleFont ??= new FontVariation
