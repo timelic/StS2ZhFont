@@ -1,6 +1,7 @@
 # macOS and local diagnostic files
 .DS_Store
 *.log
+__pycache__/
 
 # .NET build intermediates and outputs
 **/bin/

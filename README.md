@@ -56,7 +56,7 @@ Debug 构建会自动生成开发版元数据：
 
 - ID：`StS2ZhFontDev`
 - 显示名：`[DEV] 铁画银钩 | 细致地优化中文字体`
-- 版本：`v0.1.2-dev`
+- 版本：`v0.1.3-dev`
 
 因此可以将 `src/StS2ZhFont/bin/Debug/net9.0/` 的内容部署到：
 
