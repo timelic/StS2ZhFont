@@ -29,13 +29,13 @@
 
 游戏的本地化替换接口只有三个槽位：`Regular`、`Bold`、`Italic`。它会根据控件请求的槽位替换当前语言的字体；并不提供“按 Kreon / Spectral / Source Code Pro 分别替换”的接口。
 
-因此，ZHFontMod 的问题不是挂钩点选错，而是把这三个槽位全部返回同一份 `zh_font.ttf`。更合适的实现应缓存并按 `FontType` 返回三份字体，例如：
+因此，单纯改写 `FontManager.GetSubstituteFont` 无法区分 Kreon、Spectral 和等宽 Source Code Pro。当前 Mod 在更早的共享主题资源层处理这个问题：按原有共享英文字体资源替换对应的 `FontVariation.BaseFont`，让所有控件继续沿用游戏自己的主题继承关系。
+
+这种方式只在语言切换时执行一次，不会把三个槽位全部返回同一份 `zh_font.ttf`，也不会在每个新建控件上重复分类和覆盖字体。若其他 Mod 需要按 `FontType` 提供通用 CJK 回退字体，仍可单独采用以下思路：
 
 - `Regular`：适合大段正文与菜单的中文无衬线字体；
 - `Bold`：更有标题感、笔画更稳的粗体；
 - `Italic`：可选择较轻的标题/强调字体，不必真的做斜体。
-
-如果希望把 Kreon、Spectral、等宽 Source Code Pro 分别映射到不同的中文字体，需要改为在具体控件的主题字体覆盖点上打补丁；仅改 `FontManager.GetFontForLanguage` 无法区分它们。
 
 ## 再次提取
 

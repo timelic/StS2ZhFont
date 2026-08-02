@@ -8,7 +8,7 @@
 
 让《杀戮尖塔 2》的简体中文界面保留原有的英文字体风格。
 
-本 Mod 不会把所有中文统一替换为同一套字体：它会识别控件原本使用的英文字体家族，并为中文选择相应的字体。Kreon 风格标题、菜单与数值，Spectral 风格展示文字，以及 Bitter 风格文本会使用各自匹配的中文字体；等宽的 Source Code Pro 则维持游戏原样。
+本 Mod 不会把所有中文统一替换为同一套字体：它会沿用游戏共享主题的英文字体家族，为中文安装相应的字体。Kreon 风格标题、菜单与数值，Spectral 风格展示文字，以及 Bitter 风格文本会使用各自匹配的中文字体；等宽的 Source Code Pro 则维持游戏原样。
 
 同时，Mod 会为中文字体启用 MSDF 渲染，让高分辨率下的笔画更清晰锐利。
 
@@ -16,7 +16,7 @@
 
 - 仅影响简体中文（`zhs`）与字体渲染，不修改文本、数值或玩法。
 - 按原英文字体风格分别匹配中文字体，而不是全局粗暴替换。
-- 支持语言切换后刷新已显示控件。
+- 支持语言切换，并在切换离开简中时恢复游戏原始字体。
 - 不依赖 BaseLib 或其他 Mod；`affects_gameplay` 为 `false`。
 
 ### 兼容性与说明
@@ -34,7 +34,7 @@
 
 Improves Simplified Chinese typography while preserving Slay the Spire 2's
 original English UI styles. Instead of applying one global CJK font, the Mod
-selects a matching Chinese typeface for each original font family and enables
+installs a matching Chinese typeface into each shared theme family and enables
 MSDF rendering for sharper high-resolution text.
 
 - Visual-only: no gameplay or text changes.

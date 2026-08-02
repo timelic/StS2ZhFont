@@ -1,8 +1,8 @@
 # StS2ZhFont
 
-《杀戮尖塔 2》中文字体 Mod。它不是将所有中文文本粗暴替换成同一字体；运行时会根据控件原本的英文字体家族，为中文选择对应字体。
+《杀戮尖塔 2》中文字体 Mod。它不是将所有中文文本粗暴替换成同一字体；进入简中时会按游戏共享主题中的英文字体家族，一次性安装对应的中文字体。
 
-此外，Mod 会对替换字体启用 Godot MSDF 渲染，使高分辨率下的中文更清晰，并在需要时刷新现有控件。
+此外，Mod 会对替换字体启用 Godot MSDF 渲染，使高分辨率下的中文更清晰；离开简中时会恢复游戏原始字体资源。
 
 ## 当前字体映射
 
@@ -195,6 +195,9 @@ python3 tools/shift_font_vertical.py \
 
 ## 关键实现
 
-- `PerEnglishFontPatch.cs`：在 `FontControlUtils.ApplyLocaleFontSubstitution` 前分类控件的原字体，再按家族加载替换字体。
-- `ChineseFontMsdfFix.cs`：为动态加载字体和原生 zhs 回退字体启用 MSDF，处理语言切换并刷新可见控件。
+- `SharedFontThemeManager.cs`：在语言切换通知 UI 之前，一次性替换共享 `FontVariation` 资源；离开简中时恢复原始资源，并按文件路径缓存动态字体。
+- `RichTextCjkSpacingPatch.cs`：仅在简中且确实存在中西文 BBCode 边界时补入窄不可断空格，避免 GPOS 无法跨彩色文本段生效。
+- `ActBannerLayoutPatch.cs`：保留少数中文字体基线和布局的场景级修正。
 - `metadata.json`：Mod 元数据。
+
+共享字体方案不会在每次创建文本控件时重新分类和覆盖字体。游戏仍会照常创建 `Label`、`MegaLabel` 和悬浮提示，但它们直接继承已经修改过的共享主题资源；因此运行期间没有逐控件字体日志、metadata 写入或场景树递归刷新。
