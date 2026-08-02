@@ -22,30 +22,24 @@ internal static class RichTextCjkSpacing
     private const string HanRanges = "\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF";
     private const string ColourTagNames = "aqua|blue|gold|green|orange|pink|purple|red|color";
     private const string AsciiValueCharacters = "-A-Za-z0-9%+\\u2212";
+    private static readonly string OpenColourTag =
+        $@"\\[(?:{ColourTagNames})(?:\s*=[^\]]+)?\]";
+    private static readonly string CloseColourTag =
+        $@"\[/(?:{ColourTagNames})\]";
 
-    private static readonly Regex HanBeforeColourAscii = new(
-        $@"(?<han>[{HanRanges}])(?<open>\[(?:{ColourTagNames})(?:\s*=[^\]]+)?\])(?<value>[{AsciiValueCharacters}]+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    private static readonly Regex ColourAsciiBeforeHan = new(
-        $@"(?<value>[{AsciiValueCharacters}]+)(?<close>\[/(?:{ColourTagNames})\])(?<han>[{HanRanges}])",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    private static readonly Regex ColourHanBeforeAscii = new(
-        $@"(?<han>[{HanRanges}])(?<close>\[/(?:{ColourTagNames})\])(?<value>[{AsciiValueCharacters}]+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    private static readonly Regex AsciiBeforeColourHan = new(
-        $@"(?<value>[{AsciiValueCharacters}]+)(?<open>\[(?:{ColourTagNames})(?:\s*=[^\]]+)?\])(?<han>[{HanRanges}])",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    private static readonly Regex ColourHanBeforeColourAscii = new(
-        $@"(?<han>[{HanRanges}])(?<close>\[/(?:{ColourTagNames})\])(?<open>\[(?:{ColourTagNames})(?:\s*=[^\]]+)?\])(?<value>[{AsciiValueCharacters}]+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-    private static readonly Regex ColourAsciiBeforeColourHan = new(
-        $@"(?<value>[{AsciiValueCharacters}]+)(?<close>\[/(?:{ColourTagNames})\])(?<open>\[(?:{ColourTagNames})(?:\s*=[^\]]+)?\])(?<han>[{HanRanges}])",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex ColourBoundary = new(
+        $@"(?:
+            (?<han_close_open_han>[{HanRanges}])(?<han_close_open_close>{CloseColourTag})(?<han_close_open_open>{OpenColourTag})(?<han_close_open_value>[{AsciiValueCharacters}]+)
+            |(?<value_close_open_value>[{AsciiValueCharacters}]+)(?<value_close_open_close>{CloseColourTag})(?<value_close_open_open>{OpenColourTag})(?<value_close_open_han>[{HanRanges}])
+            |(?<han_open_han>[{HanRanges}])(?<han_open_open>{OpenColourTag})(?<han_open_value>[{AsciiValueCharacters}]+)
+            |(?<value_close_han_value>[{AsciiValueCharacters}]+)(?<value_close_han_close>{CloseColourTag})(?<value_close_han_han>[{HanRanges}])
+            |(?<han_close_value_han>[{HanRanges}])(?<han_close_value_close>{CloseColourTag})(?<han_close_value_value>[{AsciiValueCharacters}]+)
+            |(?<value_open_han_value>[{AsciiValueCharacters}]+)(?<value_open_han_open>{OpenColourTag})(?<value_open_han_han>[{HanRanges}])
+        )",
+        RegexOptions.Compiled
+        | RegexOptions.IgnoreCase
+        | RegexOptions.IgnorePatternWhitespace
+        | RegexOptions.CultureInvariant);
 
     internal static string AddFallbackSpacing(string text)
     {
@@ -59,36 +53,47 @@ internal static class RichTextCjkSpacing
             return text;
         }
 
-        string result = HanBeforeColourAscii.Replace(
-            text,
-            match =>
-                $"{match.Groups["han"].Value}{BoundarySpace}"
-                + $"{match.Groups["open"].Value}{match.Groups["value"].Value}");
-        result = ColourAsciiBeforeHan.Replace(
-            result,
-            match =>
-                $"{match.Groups["value"].Value}{match.Groups["close"].Value}{ReverseBoundarySpace}"
-                + match.Groups["han"].Value);
-        result = ColourHanBeforeAscii.Replace(
-            result,
-            match =>
-                $"{match.Groups["han"].Value}{match.Groups["close"].Value}{BoundarySpace}"
-                + match.Groups["value"].Value);
-        result = AsciiBeforeColourHan.Replace(
-            result,
-            match =>
-                $"{match.Groups["value"].Value}{BoundarySpace}{match.Groups["open"].Value}"
-                + match.Groups["han"].Value);
-        result = ColourHanBeforeColourAscii.Replace(
-            result,
-            match =>
-                $"{match.Groups["han"].Value}{match.Groups["close"].Value}{BoundarySpace}"
-                + $"{match.Groups["open"].Value}{match.Groups["value"].Value}");
-        return ColourAsciiBeforeColourHan.Replace(
-            result,
-            match =>
-                $"{match.Groups["value"].Value}{match.Groups["close"].Value}{ReverseBoundarySpace}"
-                + $"{match.Groups["open"].Value}{match.Groups["han"].Value}");
+        return ColourBoundary.Replace(text, ReplaceBoundary);
+    }
+
+    private static string ReplaceBoundary(Match match)
+    {
+        if (match.Groups["han_close_open_han"].Success)
+        {
+            return $"{match.Groups["han_close_open_han"].Value}"
+                + $"{match.Groups["han_close_open_close"].Value}{BoundarySpace}"
+                + $"{match.Groups["han_close_open_open"].Value}{match.Groups["han_close_open_value"].Value}";
+        }
+
+        if (match.Groups["value_close_open_value"].Success)
+        {
+            return $"{match.Groups["value_close_open_value"].Value}"
+                + $"{match.Groups["value_close_open_close"].Value}{ReverseBoundarySpace}"
+                + $"{match.Groups["value_close_open_open"].Value}{match.Groups["value_close_open_han"].Value}";
+        }
+
+        if (match.Groups["han_open_han"].Success)
+        {
+            return $"{match.Groups["han_open_han"].Value}{BoundarySpace}"
+                + $"{match.Groups["han_open_open"].Value}{match.Groups["han_open_value"].Value}";
+        }
+
+        if (match.Groups["value_close_han_value"].Success)
+        {
+            return $"{match.Groups["value_close_han_value"].Value}"
+                + $"{match.Groups["value_close_han_close"].Value}{ReverseBoundarySpace}"
+                + match.Groups["value_close_han_han"].Value;
+        }
+
+        if (match.Groups["han_close_value_han"].Success)
+        {
+            return $"{match.Groups["han_close_value_han"].Value}"
+                + $"{match.Groups["han_close_value_close"].Value}{BoundarySpace}"
+                + match.Groups["han_close_value_value"].Value;
+        }
+
+        return $"{match.Groups["value_open_han_value"].Value}{BoundarySpace}"
+            + $"{match.Groups["value_open_han_open"].Value}{match.Groups["value_open_han_han"].Value}";
     }
 
     private static bool MayContainColourBoundary(string text)
