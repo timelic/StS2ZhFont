@@ -92,6 +92,12 @@ internal static class SharedFontThemeManager
         }
         catch (Exception exception)
         {
+            foreach (FontMutation mutation in prepared)
+            {
+                mutation.Target.BaseFont = mutation.Original;
+                mutation.Target.EmitChanged();
+            }
+
             // Prepare all targets before changing any of them.  If one resource
             // is renamed by a game update, the game can safely keep its native
             // locale substitution instead of receiving a partial installation.
