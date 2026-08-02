@@ -23,7 +23,7 @@ internal static class RichTextCjkSpacing
     private const string ColourTagNames = "aqua|blue|gold|green|orange|pink|purple|red|color";
     private const string AsciiValueCharacters = "-A-Za-z0-9%+\\u2212";
     private static readonly string OpenColourTag =
-        $@"\\[(?:{ColourTagNames})(?:\s*=[^\]]+)?\]";
+        $@"\[(?:{ColourTagNames})(?:\s*=[^\]]+)?\]";
     private static readonly string CloseColourTag =
         $@"\[/(?:{ColourTagNames})\]";
 
