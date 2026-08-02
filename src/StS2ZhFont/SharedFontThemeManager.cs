@@ -41,6 +41,9 @@ internal static class SharedFontThemeManager
 
     internal static bool IsInstalled => installed;
 
+    internal static FontFile? GetLoadedReplacement(string filename) =>
+        LoadedFonts.TryGetValue(filename, out FontFile? replacement) ? replacement : null;
+
     internal static void SynchronizeLanguage(string language)
     {
         if (string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
