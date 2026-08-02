@@ -5,7 +5,79 @@
     <RootNamespace>StS2ZhFont</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <ModAuthor>timel</ModAuthor>
+    <ModDescription>按界面原有英文字体风格替换简体中文字体，并启用 MSDF 提升高分辨率清晰度。仅影响视觉效果。</ModDescription>
+    <ModMinGameVersion>0.107.1</ModMinGameVersion>
+    <ModHasPck>false</ModHasPck>
+    <ModHasDll>true</ModHasDll>
+    <ModAffectsGameplay>false</ModAffectsGameplay>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <AssemblyName>StS2ZhFontDev</AssemblyName>
+    <ModId>StS2ZhFontDev</ModId>
+    <ModDisplayName>[DEV] 铁画银钩 | 细致地优化中文字体</ModDisplayName>
+    <ModVersion>v0.1.2-dev</ModVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <AssemblyName>StS2ZhFont</AssemblyName>
+    <ModId>StS2ZhFont</ModId>
+    <ModDisplayName>铁画银钩 | 细致地优化中文字体</ModDisplayName>
+    <ModVersion>v0.1.2</ModVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ModMetadataLine Include="line01">
+      <Text>{</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line02">
+      <Text>  &quot;id&quot;: &quot;$(ModId)&quot;,</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line03">
+      <Text>  &quot;name&quot;: &quot;$(ModDisplayName)&quot;,</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line04">
+      <Text>  &quot;author&quot;: &quot;$(ModAuthor)&quot;,</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line05">
+      <Text>  &quot;description&quot;: &quot;$(ModDescription)&quot;,</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line06">
+      <Text>  &quot;version&quot;: &quot;$(ModVersion)&quot;,</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line07">
+      <Text>  &quot;has_pck&quot;: $(ModHasPck),</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line08">
+      <Text>  &quot;has_dll&quot;: $(ModHasDll),</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line09">
+      <Text>  &quot;min_game_version&quot;: &quot;$(ModMinGameVersion)&quot;,</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line10">
+      <Text>  &quot;affects_gameplay&quot;: $(ModAffectsGameplay)</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line11">
+      <Text>}</Text>
+    </ModMetadataLine>
+
+    <None Remove="metadata.json" />
+    <None Include="$(IntermediateOutputPath)metadata.json">
+      <Link>metadata.json</Link>
+      <TargetPath>metadata.json</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <Target Name="GenerateModMetadata" BeforeTargets="PrepareForBuild">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)metadata.json"
+      Lines="@(ModMetadataLine->'%(Text)')"
+      Overwrite="true" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Lib.Harmony" Version="2.3.3" ExcludeAssets="runtime" />
@@ -23,8 +95,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="metadata.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../fonts/release/SourceHanSerifSC-Regular.woff" Link="SourceHanSerifSC-Regular.woff" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fonts/release/SweiSpringSugarCJKsc-SemiBold.woff" Link="SweiSpringSugarCJKsc-SemiBold.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/KreonBold-ZhenKaiGB-Composite.woff" Link="KreonBold-ZhenKaiGB-Composite.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/NanXiChuXiaSong-Shifted.woff" Link="NanXiChuXiaSong-Shifted.woff" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

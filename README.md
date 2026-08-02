@@ -8,7 +8,7 @@
 
 | 游戏原英文字体 | 中文替换字体 | 说明 |
 | --- | --- | --- |
-| Bitter | `SourceHanSerifSC-Regular.woff` | 思源宋体完整字形的无损 WOFF 封装。 |
+| Bitter | `SweiSpringSugarCJKsc-SemiBold.woff` | 獅尾四季春加糖 SC SemiBold 的无损 WOFF 封装。 |
 | Kreon Regular / Bold | `KreonBold-ZhenKaiGB-Composite.woff` | 以 Kreon Bold 为母版，加入臻楷中文；中文上移 30 单位，原 Kreon 可见字符上移 35 单位。 |
 | Source Code Pro | 不替换 | 保留游戏原样。 |
 | Spectral | `NanXiChuXiaSong-Shifted.woff` | 南西初夏宋（简繁），字形整体上移 10 单位。 |
@@ -34,7 +34,7 @@ reference/                      参考 Mod 源码
 - 游戏程序集目录：
   `Contents/Resources/data_sts2_macos_arm64/`
 - .NET SDK：
-  `/Users/timel/Code/Mod/ModA/.tools/dotnet/dotnet`
+  `/Users/timel/.dotnet/dotnet`
 - Python 字体工具依赖（FontTools）：
   `/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28gi`
 
@@ -46,11 +46,21 @@ reference/                      参考 Mod 源码
 
 ```bash
 env \
-  PATH="/Users/timel/Code/Mod/ModA/.tools/dotnet:$PATH" \
-  DOTNET_ROOT="/Users/timel/Code/Mod/ModA/.tools/dotnet" \
+  PATH="/Users/timel/.dotnet:$PATH" \
+  DOTNET_ROOT="/Users/timel/.dotnet" \
   dotnet build src/StS2ZhFont/StS2ZhFont.csproj \
   --configuration Debug --verbosity minimal
 ```
+
+Debug 构建会自动生成开发版元数据：
+
+- ID：`StS2ZhFontDev`
+- 显示名：`[DEV] 铁画银钩 | 细致地优化中文字体`
+- 版本：`v0.1.2-dev`
+
+因此可以将 `src/StS2ZhFont/bin/Debug/net9.0/` 的内容部署到：
+
+`/Users/timel/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app/Contents/MacOS/mods/StS2ZhFontDev`
 
 构建产物位于：
 
@@ -64,8 +74,8 @@ env \
 
 ```bash
 env \
-  PATH="/Users/timel/Code/Mod/ModA/.tools/dotnet:$PATH" \
-  DOTNET_ROOT="/Users/timel/Code/Mod/ModA/.tools/dotnet" \
+  PATH="/Users/timel/.dotnet:$PATH" \
+  DOTNET_ROOT="/Users/timel/.dotnet" \
   PYTHONPATH="/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28gi" \
   python3 tools/build_release.py
 ```
@@ -108,8 +118,8 @@ env \
 
 ```bash
 env \
-  PATH="/Users/timel/Code/Mod/ModA/.tools/dotnet:$PATH" \
-  DOTNET_ROOT="/Users/timel/Code/Mod/ModA/.tools/dotnet" \
+  PATH="/Users/timel/.dotnet:$PATH" \
+  DOTNET_ROOT="/Users/timel/.dotnet" \
   PYTHONPATH="/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28gi" \
   python3 tools/build_release.py
 
@@ -128,6 +138,9 @@ Mod 安装目录是 `.app` 包内的：
 `/Users/timel/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app/Contents/MacOS/mods/StS2ZhFont`
 
 将发布包内的文件复制到此目录，然后**完全退出并重新启动游戏**。游戏运行中替换 DLL 或字体不会自动生效。
+
+开发版使用上面的 `StS2ZhFontDev` 目录；正式版使用 `StS2ZhFont` 目录。两个目录可以同时存在，
+但测试开发版时应在 Mod 列表中禁用正式版，避免两份 Mod 同时执行同一套 Harmony Patch。
 
 ## 字体处理工具
 
@@ -151,6 +164,14 @@ python3 tools/build_kreon_zhenkai_composite.py \
   --digit-y-offset 0 \
   --output fonts/generated/KreonBold-ZhenKaiGB-Composite.ttf
 ```
+
+合成字体还会通过 GPOS 仅为相邻的中文与 ASCII 字母/数字组合补足视觉间距；普通中文之间的字宽不变。
+默认中文后接字母/数字的最小视觉间距为 200 个字体单位，反向组合为 100 个字体单位，可分别用
+`--cjk-to-latin-gap` 与 `--latin-to-cjk-gap` 调整。
+
+`SweiSpringSugarCJKsc-SemiBold.ttf` 也会先加入同样的 GPOS 间距规则，再转换为发布用 WOFF。
+游戏的 RichText 彩色短数字可能被拆成独立排版段，Mod 会在中西文彩色标签边界补入不可见空格，
+处理 GPOS 无法跨段生效的情况。
 
 ### 整体上移一份字体
 

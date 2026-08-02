@@ -19,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "src" / "StS2ZhFont" / "StS2ZhFont.csproj"
+SPACING_SCRIPT = ROOT / "tools" / "add_font_spacing.py"
 FONT_OUTPUT = ROOT / "fonts" / "release"
 RELEASE_DIRECTORY = ROOT / "release" / "StS2ZhFont"
 WORKSHOP_DIRECTORY = ROOT / "workshop" / "StS2ZhFont"
@@ -27,7 +28,7 @@ WORKSHOP_ASSET_DIRECTORY = ROOT / "assets" / "workshop"
 BUILD_OUTPUT = ROOT / "src" / "StS2ZhFont" / "bin" / "Release" / "net9.0"
 
 FONTS = {
-    ROOT / "fonts" / "SourceHanSerifSC-Regular.ttf": "SourceHanSerifSC-Regular.woff",
+    ROOT / "fonts" / "generated" / "SweiSpringSugarCJKsc-SemiBold-Spaced.ttf": "SweiSpringSugarCJKsc-SemiBold.woff",
     ROOT / "fonts" / "generated" / "KreonBold-ZhenKaiGB-Composite.ttf": "KreonBold-ZhenKaiGB-Composite.woff",
     ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted.ttf": "NanXiChuXiaSong-Shifted.woff",
 }
@@ -35,7 +36,7 @@ FONTS = {
 PACKAGE_FILES = (
     "StS2ZhFont.dll",
     "metadata.json",
-    "SourceHanSerifSC-Regular.woff",
+    "SweiSpringSugarCJKsc-SemiBold.woff",
     "KreonBold-ZhenKaiGB-Composite.woff",
     "NanXiChuXiaSong-Shifted.woff",
     "THIRD_PARTY_NOTICES.md",
@@ -85,6 +86,23 @@ def build_woff_fonts() -> None:
         )
 
 
+def build_spaced_swei_font() -> None:
+    run(
+        [
+            sys.executable,
+            str(SPACING_SCRIPT),
+            "--input",
+            str(ROOT / "fonts" / "SweiSpringSugarCJKsc-SemiBold.ttf"),
+            "--output",
+            str(ROOT / "fonts" / "generated" / "SweiSpringSugarCJKsc-SemiBold-Spaced.ttf"),
+            "--cjk-to-latin-gap",
+            "200",
+            "--latin-to-cjk-gap",
+            "100",
+        ]
+    )
+
+
 def build_mod() -> None:
     dotnet = os.environ.get("DOTNET", "dotnet")
     run([dotnet, "build", str(PROJECT), "--configuration", "Release", "--nologo", "--verbosity", "minimal"])
@@ -98,7 +116,7 @@ def stage_release_package() -> None:
     sources = {
         "StS2ZhFont.dll": BUILD_OUTPUT / "StS2ZhFont.dll",
         "metadata.json": BUILD_OUTPUT / "metadata.json",
-        "SourceHanSerifSC-Regular.woff": BUILD_OUTPUT / "SourceHanSerifSC-Regular.woff",
+        "SweiSpringSugarCJKsc-SemiBold.woff": BUILD_OUTPUT / "SweiSpringSugarCJKsc-SemiBold.woff",
         "KreonBold-ZhenKaiGB-Composite.woff": BUILD_OUTPUT / "KreonBold-ZhenKaiGB-Composite.woff",
         "NanXiChuXiaSong-Shifted.woff": BUILD_OUTPUT / "NanXiChuXiaSong-Shifted.woff",
         "THIRD_PARTY_NOTICES.md": ROOT / "THIRD_PARTY_NOTICES.md",
@@ -192,6 +210,7 @@ def print_summary() -> None:
 
 def main() -> None:
     require_fonttools()
+    build_spaced_swei_font()
     build_woff_fonts()
     build_mod()
     stage_release_package()

@@ -17,7 +17,9 @@ from pathlib import Path
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.otlLib.builder import buildLookup, buildPairPosClassesSubtable, buildValue
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables import otTables
 
 
 def unicode_cmap(font: TTFont) -> dict[int, str]:
@@ -98,6 +100,162 @@ def shift_ascii_digits(font: TTFont, y_offset: int) -> None:
         font["glyf"][glyph_name] = pen.glyph()
 
 
+def cjk_codepoint(codepoint: int) -> bool:
+    """Return whether a codepoint is a CJK ideograph likely used as Han text."""
+    return (
+        0x3400 <= codepoint <= 0x4DBF
+        or 0x4E00 <= codepoint <= 0x9FFF
+        or 0xF900 <= codepoint <= 0xFAFF
+        or 0x20000 <= codepoint <= 0x2FA1F
+    )
+
+
+def ink_side_bearings(font: TTFont, glyph_name: str) -> tuple[int, int]:
+    """Return the left and right ink side bearings for a glyph."""
+    advance_width, left_side_bearing = font["hmtx"].metrics[glyph_name]
+    glyph_bounds = bounds(font, glyph_name)
+    if not glyph_bounds:
+        return left_side_bearing, advance_width - left_side_bearing
+    return left_side_bearing, round(advance_width - glyph_bounds[2])
+
+
+def grouped_glyphs(values: dict[str, int]) -> dict[int, tuple[str, ...]]:
+    """Group glyphs by an exact side-bearing value for compact GPOS classes."""
+    groups: dict[int, set[str]] = {}
+    for glyph_name, value in values.items():
+        groups.setdefault(value, set()).add(glyph_name)
+    return {
+        value: tuple(sorted(glyph_names))
+        for value, glyph_names in sorted(groups.items())
+    }
+
+
+def build_spacing_subtable(
+    font: TTFont,
+    first_glyphs: dict[str, int],
+    second_glyphs: dict[str, int],
+    minimum_gap: int,
+) -> tuple[object | None, int, int, int]:
+    """Build a compact class-based GPOS lookup for a minimum ink gap.
+
+    ``first_glyphs`` contains right side bearings and ``second_glyphs``
+    contains left side bearings.  The adjustment is applied to the first
+    glyph's x advance, so only the requested adjacent pair gets extra space;
+    ordinary Han-to-Han spacing remains unchanged.
+    """
+    first_classes = grouped_glyphs(first_glyphs)
+    second_classes = grouped_glyphs(second_glyphs)
+    pairs: dict[tuple[tuple[str, ...], tuple[str, ...]], tuple[object, None]] = {}
+    nonzero_pairs = 0
+
+    for first_bearing, first_class in first_classes.items():
+        for second_bearing, second_class in second_classes.items():
+            adjustment = max(0, minimum_gap - first_bearing - second_bearing)
+            if adjustment:
+                pairs[(first_class, second_class)] = (
+                    buildValue({"XAdvance": adjustment}),
+                    None,
+                )
+                nonzero_pairs += 1
+
+    if not pairs:
+        return None, 0, len(first_classes), len(second_classes)
+
+    subtable = buildPairPosClassesSubtable(
+        pairs,
+        font.getReverseGlyphMap(),
+    )
+    return subtable, nonzero_pairs, len(first_classes), len(second_classes)
+
+
+def add_cjk_latin_spacing(
+    font: TTFont,
+    cmap: dict[int, str],
+    cjk_to_latin_gap: int,
+    latin_to_cjk_gap: int,
+) -> tuple[int, int]:
+    """Add pair-specific spacing between Han ideographs and ASCII alphanumerics."""
+    if "GPOS" not in font:
+        raise RuntimeError("The Kreon base font must contain a GPOS table for pair spacing")
+
+    cjk_left: dict[str, int] = {}
+    cjk_right: dict[str, int] = {}
+    latin_left: dict[str, int] = {}
+    latin_right: dict[str, int] = {}
+    for codepoint, glyph_name in cmap.items():
+        if cjk_codepoint(codepoint):
+            left_side_bearing, right_side_bearing = ink_side_bearings(font, glyph_name)
+            cjk_left[glyph_name] = left_side_bearing
+            cjk_right[glyph_name] = right_side_bearing
+        elif (
+            0x30 <= codepoint <= 0x39
+            or 0x41 <= codepoint <= 0x5A
+            or 0x61 <= codepoint <= 0x7A
+        ):
+            left_side_bearing, right_side_bearing = ink_side_bearings(font, glyph_name)
+            latin_left[glyph_name] = left_side_bearing
+            latin_right[glyph_name] = right_side_bearing
+
+    gpos = font["GPOS"].table
+    lookup_list = gpos.LookupList
+    kern_feature_record = next(
+        (
+            feature
+            for feature in gpos.FeatureList.FeatureRecord
+            if feature.FeatureTag == "kern"
+        ),
+        None,
+    )
+    if kern_feature_record is None:
+        kern_feature_record = otTables.FeatureRecord()
+        kern_feature_record.FeatureTag = "kern"
+        kern_feature_record.Feature = otTables.Feature()
+        kern_feature_record.Feature.LookupListIndex = []
+        gpos.FeatureList.FeatureRecord.append(kern_feature_record)
+        gpos.FeatureList.FeatureCount = len(gpos.FeatureList.FeatureRecord)
+        new_feature_index = gpos.FeatureList.FeatureCount - 1
+        for script_record in gpos.ScriptList.ScriptRecord:
+            lang_systems = [script_record.Script.DefaultLangSys] + [
+                record.LangSys for record in script_record.Script.LangSysRecord
+            ]
+            for lang_system in lang_systems:
+                if lang_system is not None and new_feature_index not in lang_system.FeatureIndex:
+                    lang_system.FeatureIndex.append(new_feature_index)
+                    lang_system.FeatureCount = len(lang_system.FeatureIndex)
+    kern_feature = kern_feature_record.Feature
+    new_lookup_indices: list[int] = []
+    spacing_pairs = []
+
+    for first_glyphs, second_glyphs, minimum_gap in (
+        (cjk_right, latin_left, cjk_to_latin_gap),
+        (latin_right, cjk_left, latin_to_cjk_gap),
+    ):
+        subtable, nonzero_pairs, first_class_count, second_class_count = build_spacing_subtable(
+            font,
+            first_glyphs,
+            second_glyphs,
+            minimum_gap,
+        )
+        if subtable is None:
+            continue
+        lookup = buildLookup([subtable], table="GPOS")
+        lookup_index = len(lookup_list.Lookup)
+        lookup_list.Lookup.append(lookup)
+        new_lookup_indices.append(lookup_index)
+        spacing_pairs.append((nonzero_pairs, first_class_count, second_class_count))
+
+    lookup_list.LookupCount = len(lookup_list.Lookup)
+    kern_feature.LookupListIndex.extend(new_lookup_indices)
+    print(
+        "  CJK/Latin spacing lookups: "
+        + ", ".join(
+            f"{pairs} adjustments ({classes1}x{classes2} classes)"
+            for pairs, classes1, classes2 in spacing_pairs
+        )
+    )
+    return len(new_lookup_indices), sum(item[0] for item in spacing_pairs)
+
+
 def build(
     kreon_path: Path,
     zhenkai_path: Path,
@@ -106,6 +264,8 @@ def build(
     vertical_offset_override: int | None,
     kreon_glyph_y_offset: int,
     digit_y_offset: int,
+    cjk_to_latin_gap: int,
+    latin_to_cjk_gap: int,
 ) -> None:
     kreon = TTFont(kreon_path)
     zhenkai = TTFont(zhenkai_path)
@@ -175,6 +335,12 @@ def build(
             else:
                 table.cmap.update(new_cmap)
 
+    spacing_lookups, spacing_pairs = add_cjk_latin_spacing(
+        kreon,
+        unicode_cmap(kreon),
+        cjk_to_latin_gap,
+        latin_to_cjk_gap,
+    )
     set_family_names(kreon)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     kreon.save(output_path)
@@ -186,6 +352,9 @@ def build(
         f"  vertical offset: {vertical_offset} Kreon units\n"
         f"  original Kreon glyph offset: {kreon_glyph_y_offset} Kreon units\n"
         f"  ASCII digit offset: {digit_y_offset} Kreon units\n"
+        f"  CJK -> Latin minimum ink gap: {cjk_to_latin_gap} Kreon units\n"
+        f"  Latin -> CJK minimum ink gap: {latin_to_cjk_gap} Kreon units\n"
+        f"  spacing lookups: {spacing_lookups}; adjusted class pairs: {spacing_pairs}\n"
         f"  native-font calibration offset: {native_offset} Kreon units\n"
         f"  calibration sample: {calibrated_glyphs} native Chinese glyphs"
     )
@@ -214,6 +383,18 @@ def main() -> None:
         default=0,
         help="Move ASCII 0-9 outlines vertically, without changing advance widths.",
     )
+    parser.add_argument(
+        "--cjk-to-latin-gap",
+        type=int,
+        default=200,
+        help="Minimum visual gap between a CJK ideograph and a following ASCII letter/digit.",
+    )
+    parser.add_argument(
+        "--latin-to-cjk-gap",
+        type=int,
+        default=100,
+        help="Minimum visual gap between an ASCII letter/digit and a following CJK ideograph.",
+    )
     args = parser.parse_args()
     build(
         args.kreon,
@@ -223,6 +404,8 @@ def main() -> None:
         args.vertical_offset,
         args.kreon_glyph_y_offset,
         args.digit_y_offset,
+        args.cjk_to_latin_gap,
+        args.latin_to_cjk_gap,
     )
 
 

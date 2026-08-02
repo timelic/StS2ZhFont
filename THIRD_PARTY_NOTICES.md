@@ -5,7 +5,7 @@ copyright notices, and licence terms are retained in the font metadata.
 
 | Shipped file | Font | Copyright / source | Licence |
 | --- | --- | --- | --- |
-| `SourceHanSerifSC-Regular.woff` | Source Han Serif SC Regular | Adobe | SIL Open Font License 1.1 |
+| `SweiSpringSugarCJKsc-SemiBold.woff` | Swei Spring Sugar CJK SC SemiBold / 獅尾四季春加糖 SC | max32002 | SIL Open Font License 1.1 |
 | `KreonBold-ZhenKaiGB-Composite.woff` | Kreon Bold + LXGW ZhenKai GB composite | Kreon Project Authors and LXGW | SIL Open Font License 1.1 |
 | `NanXiChuXiaSong-Shifted.woff` | Nanxi Chuxia Song, vertically adjusted | 松陵南西 | SIL Open Font License 1.1 |
 

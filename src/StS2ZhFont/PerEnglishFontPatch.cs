@@ -209,7 +209,7 @@ public static class PerEnglishFontPatch
     {
         string? filename = role switch
         {
-            FontRole.Bitter => "SourceHanSerifSC-Regular.woff",
+            FontRole.Bitter => "SweiSpringSugarCJKsc-SemiBold.woff",
             FontRole.KreonRegular => "KreonBold-ZhenKaiGB-Composite.woff",
             FontRole.KreonBold => "KreonBold-ZhenKaiGB-Composite.woff",
             FontRole.Spectral => "NanXiChuXiaSong-Shifted.woff",
