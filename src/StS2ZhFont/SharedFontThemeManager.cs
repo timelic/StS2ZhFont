@@ -31,6 +31,25 @@ internal static class SharedFontThemeManager
         new(
             "res://themes/spectral_bold_shared.tres",
             "NanXiChuXiaSong-Shifted.woff"),
+        // Loadout ships a namespaced copy of the same theme resources. These
+        // entries are optional so the base game remains fully independent of
+        // that mod.
+        new(
+            "res://Loadout/themes/default/kreon_regular_shared.tres",
+            "KreonBold-ZhenKaiGB-Composite.woff",
+            Optional: true),
+        new(
+            "res://Loadout/themes/default/kreon_bold_shared.tres",
+            "KreonBold-ZhenKaiGB-Composite.woff",
+            Optional: true),
+        new(
+            "res://Loadout/themes/default/bitter_medium_italic_glyph_space_one.tres",
+            "SweiSpringSugarCJKsc-SemiBold.woff",
+            Optional: true),
+        new(
+            "res://Loadout/themes/default/spectral_bold_shared.tres",
+            "NanXiChuXiaSong-Shifted.woff",
+            Optional: true),
     ];
 
     private static readonly Dictionary<string, FontFile> LoadedFonts =
@@ -69,9 +88,19 @@ internal static class SharedFontThemeManager
         {
             foreach (ReplacementSpec spec in ReplacementSpecs)
             {
+                if (spec.Optional && !ResourceLoader.Exists(spec.ThemeResourcePath))
+                {
+                    continue;
+                }
+
                 Font? target = ResourceLoader.Load<Font>(spec.ThemeResourcePath);
                 if (target is not FontVariation variation)
                 {
+                    if (spec.Optional)
+                    {
+                        continue;
+                    }
+
                     throw new InvalidOperationException(
                         $"{spec.ThemeResourcePath} did not load as FontVariation.");
                 }
@@ -160,7 +189,10 @@ internal static class SharedFontThemeManager
         GD.Print("[StS2ZhFont] Restored original theme fonts.");
     }
 
-    private sealed record ReplacementSpec(string ThemeResourcePath, string ReplacementFilename);
+    private sealed record ReplacementSpec(
+        string ThemeResourcePath,
+        string ReplacementFilename,
+        bool Optional = false);
 
     private sealed record FontMutation(FontVariation Target, Font Original, FontFile Replacement);
 }
