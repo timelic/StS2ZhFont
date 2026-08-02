@@ -177,8 +177,20 @@ internal static class FontManagerNeedsSubstitutionPatch
 {
     private static void Postfix(string language, ref bool __result)
     {
-        if (string.Equals(language, SharedFontThemeManager.ChineseLanguageCode, StringComparison.OrdinalIgnoreCase)
-            && SharedFontThemeManager.IsInstalled)
+        if (!string.Equals(language, SharedFontThemeManager.ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // Normally TriggerLocaleChange installs the resources before any UI
+        // callback.  This fallback also covers a late-loaded mod or a scene
+        // that is created before the first locale notification.
+        if (!SharedFontThemeManager.IsInstalled)
+        {
+            SharedFontThemeManager.SynchronizeLanguage(language);
+        }
+
+        if (SharedFontThemeManager.IsInstalled)
         {
             __result = false;
         }
