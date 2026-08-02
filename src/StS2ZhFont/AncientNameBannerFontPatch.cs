@@ -11,7 +11,6 @@ namespace StS2ZhFont;
 [HarmonyPatch(typeof(FontControlUtils), nameof(FontControlUtils.ApplyLocaleFontSubstitution))]
 internal static class AncientNameBannerFontPatch
 {
-    private const string AncientNameBannerTitlePathSuffix = "/AncientNameBanner/Epithet/Title";
     private const float BaselineOffset = -0.40f;
     private const string SpectralReplacement = "NanXiChuXiaSong-Shifted.woff";
 
@@ -20,9 +19,7 @@ internal static class AncientNameBannerFontPatch
     private static bool Prefix(Control control, StringName themeFontName)
     {
         if (!SharedFontThemeManager.IsInstalled
-            || !control.GetPath().ToString().EndsWith(
-                AncientNameBannerTitlePathSuffix,
-                StringComparison.Ordinal))
+            || !IsAncientNameTitle(control))
         {
             return true;
         }
@@ -40,5 +37,17 @@ internal static class AncientNameBannerFontPatch
         };
         control.AddThemeFontOverride(themeFontName, titleFont);
         return false;
+    }
+
+    private static bool IsAncientNameTitle(Control control)
+    {
+        if (control.Name != "Title")
+        {
+            return false;
+        }
+
+        Node? epithet = control.GetParent();
+        return epithet?.Name == "Epithet"
+            && epithet.GetParent()?.Name == "AncientNameBanner";
     }
 }
