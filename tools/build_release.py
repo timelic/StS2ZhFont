@@ -25,6 +25,13 @@ RELEASE_DIRECTORY = ROOT / "release" / "StS2ZhFont"
 WORKSHOP_DIRECTORY = ROOT / "workshop" / "StS2ZhFont"
 WORKSHOP_CONTENT_DIRECTORY = WORKSHOP_DIRECTORY / "content"
 WORKSHOP_ASSET_DIRECTORY = ROOT / "assets" / "workshop"
+WORKSHOP_MAIN_IMAGE = WORKSHOP_ASSET_DIRECTORY / "main.jpg"
+WORKSHOP_PREVIEW_SOURCES = (
+    (WORKSHOP_ASSET_DIRECTORY / "preview-character-select.jpg", "character-select.png"),
+    (WORKSHOP_ASSET_DIRECTORY / "preview-combat.jpg", "combat.png"),
+    (WORKSHOP_ASSET_DIRECTORY / "preview-card-library.jpg", "card-library.png"),
+    (WORKSHOP_ASSET_DIRECTORY / "preview-unlock.jpg", "unlock.png"),
+)
 BUILD_OUTPUT = ROOT / "src" / "StS2ZhFont" / "bin" / "Release" / "net9.0"
 
 FONTS = {
@@ -178,24 +185,12 @@ def stage_workshop_workspace() -> None:
         shutil.rmtree(WORKSHOP_CONTENT_DIRECTORY)
     shutil.copytree(RELEASE_DIRECTORY, WORKSHOP_CONTENT_DIRECTORY)
 
-    prepare_workshop_image(
-        WORKSHOP_ASSET_DIRECTORY / "cover.jpg",
-        WORKSHOP_DIRECTORY / "image.png",
-        max_width=768,
-    )
+    prepare_workshop_image(WORKSHOP_MAIN_IMAGE, WORKSHOP_DIRECTORY / "image.png", max_width=768)
     previews_directory = WORKSHOP_DIRECTORY / "previews"
     if previews_directory.exists():
         shutil.rmtree(previews_directory)
-    prepare_workshop_image(
-        WORKSHOP_ASSET_DIRECTORY / "preview1.png",
-        previews_directory / "combat.png",
-        max_width=1600,
-    )
-    prepare_workshop_image(
-        WORKSHOP_ASSET_DIRECTORY / "preview2.png",
-        previews_directory / "character-select.png",
-        max_width=1600,
-    )
+    for source, destination_name in WORKSHOP_PREVIEW_SOURCES:
+        prepare_workshop_image(source, previews_directory / destination_name, max_width=1600)
 
 
 def print_summary() -> None:
