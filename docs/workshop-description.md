@@ -44,6 +44,10 @@ MSDF rendering for sharper high-resolution text.
 
 ## 更新说明
 
+`v0.1.5`
+
+- 更换创意工坊封面图。
+
 `v0.1.4`
 
 - 更新创意工坊主图、预览图与页面文案。
