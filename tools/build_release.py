@@ -31,6 +31,7 @@ WORKSHOP_PREVIEW_SOURCES = (
     (WORKSHOP_ASSET_DIRECTORY / "preview-combat.jpg", "combat.png"),
     (WORKSHOP_ASSET_DIRECTORY / "preview-card-library.jpg", "card-library.png"),
     (WORKSHOP_ASSET_DIRECTORY / "preview-unlock.jpg", "unlock.png"),
+    (WORKSHOP_ASSET_DIRECTORY / "preview-battle.png", "battle.png"),
 )
 BUILD_OUTPUT = ROOT / "src" / "StS2ZhFont" / "bin" / "Release" / "net9.0"
 

@@ -44,6 +44,10 @@ MSDF rendering for sharper high-resolution text.
 
 ## 更新说明
 
+`v0.1.6`
+
+- 新增战斗界面预览图。
+
 `v0.1.5`
 
 - 更换创意工坊封面图。
