@@ -71,7 +71,9 @@ internal static class SharedFontThemeManager
             return false;
         }
 
-        return Mutations.Any(mutation => ReferenceEquals(mutation.Target, font));
+        ulong fontInstanceId = font.GetInstanceId();
+        return Mutations.Any(
+            mutation => mutation.Target.GetInstanceId() == fontInstanceId);
     }
 
     internal static string? SelectedSpectralReplacementFilename => StS2ZhFontConfig.SpectralFont switch
