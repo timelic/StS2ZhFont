@@ -103,6 +103,7 @@ internal static class SharedFontThemeManager
     private static readonly List<FontMutation> Mutations = new();
     private static readonly HashSet<ulong> ActiveCustomFontIds = new();
     private static readonly HashSet<ulong> ActiveFallbackFontIds = new();
+    private static readonly Dictionary<FontChoiceGroup, string?> AppliedSelections = new();
     private static bool installAttempted;
     private static bool installed;
 
@@ -260,80 +261,24 @@ internal static class SharedFontThemeManager
                     continue;
                 }
 
-                FontFile replacement;
-                try
+                FontMutation? mutation = PrepareMutation(spec, variation, replacementFilename);
+                if (mutation is not null)
                 {
-                    replacement = LoadReplacement(replacementFilename);
+                    prepared.Add(mutation);
                 }
-                catch (Exception exception) when (
-                    CustomFontStorage.IsCustomSourceKey(replacementFilename))
-                {
-                    // A user file can disappear or become unreadable between
-                    // import and the next locale refresh. Do not let one bad
-                    // slot prevent the other selected fonts from installing.
-                    GD.PrintErr(
-                        $"[StS2ZhFont] Could not load custom font for {spec.ChoiceGroup}: "
-                        + exception.Message);
-                    continue;
-                }
-                bool useFallback = ShouldUseFallback(spec.ChoiceGroup, replacementFilename);
-                Font fallback = CreateFallbackFont(
-                    spec.ChoiceGroup,
-                    replacementFilename,
-                    replacement,
-                    useFallback);
-                Font? nativeFallback = useFallback
-                    ? FontManager.GetSubstituteFont(ChineseLanguageCode, spec.NativeFontType)
-                    : null;
-                if (useFallback && nativeFallback is null)
-                {
-                    GD.PrintErr(
-                        $"[StS2ZhFont] Native Chinese fallback for {spec.ChoiceGroup} "
-                        + "could not be loaded.");
-                }
-                prepared.Add(new FontMutation(
-                    variation,
-                    variation.BaseFont,
-                    replacement,
-                    fallback,
-                    useFallback,
-                    useFallback ? CopyFallbacks(variation.Fallbacks) : null,
-                    useFallback ? CopyEffectiveFallbacks(variation) : null,
-                    nativeFallback));
             }
 
             foreach (FontMutation mutation in prepared)
             {
-                if (mutation.UseFallback)
-                {
-                    mutation.Target.Fallbacks = AddCustomFallback(
-                        mutation.EffectiveOriginalFallbacks,
-                        mutation.Fallback,
-                        mutation.NativeFallback);
-                }
-                else
-                {
-                    mutation.Target.BaseFont = mutation.Replacement;
-                }
-
-                mutation.Target.EmitChanged();
+                ApplyMutation(mutation);
             }
 
             Mutations.AddRange(prepared);
-            foreach (FontMutation mutation in prepared)
-            {
-                ActiveCustomFontIds.Add(mutation.Target.GetInstanceId());
-                ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
-                ActiveCustomFontIds.Add(mutation.Fallback.GetInstanceId());
-                if (mutation.UseFallback)
-                {
-                    ActiveFallbackFontIds.Add(mutation.Target.GetInstanceId());
-                    ActiveFallbackFontIds.Add(mutation.Replacement.GetInstanceId());
-                    ActiveFallbackFontIds.Add(mutation.Fallback.GetInstanceId());
-                }
-            }
+            RebuildActiveFontIds();
+            CaptureAppliedSelections();
 
             installed = prepared.Count > 0;
+            installAttempted = installed;
 #if DEBUG
             GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts (DEV fallback spacing A/B).");
 #else
@@ -345,7 +290,6 @@ internal static class SharedFontThemeManager
             foreach (FontMutation mutation in prepared)
             {
                 RestoreMutation(mutation);
-                mutation.Target.EmitChanged();
             }
 
             // Prepare all targets before changing any of them.  If one resource
@@ -359,9 +303,263 @@ internal static class SharedFontThemeManager
     {
         RefreshLoadedFontRendering();
         string language = LocManager.Instance?.Language ?? string.Empty;
-        RestoreOriginals();
-        SynchronizeLanguage(language);
-        RefreshLocaleFontOverrides();
+        if (!string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
+        {
+            RestoreOriginals();
+            return;
+        }
+
+        Dictionary<FontChoiceGroup, string?> selections = CaptureSelectedFilenames();
+        if (!installed)
+        {
+            SynchronizeLanguage(language);
+            RefreshLocaleFontOverrides();
+            return;
+        }
+
+        if (SelectionsEqual(selections, AppliedSelections))
+        {
+            // The only remaining setting is MSDF. FontFile setters already
+            // invalidate their RIDs, so do not tear down the shared theme.
+            return;
+        }
+
+        bool refreshLocale = RequiresLocaleFontRefresh(selections);
+        RefreshInstalledFonts(selections);
+        AppliedSelections.Clear();
+        foreach ((FontChoiceGroup group, string? filename) in selections)
+        {
+            AppliedSelections[group] = filename;
+        }
+
+        // Shared theme setters update inherited controls themselves. A full
+        // locale traversal is only needed when a family enters/leaves a
+        // replacement, or when the Spectral title override changes.
+        if (refreshLocale)
+        {
+            RefreshLocaleFontOverrides();
+        }
+    }
+
+    private static Dictionary<FontChoiceGroup, string?> CaptureSelectedFilenames() =>
+        new()
+        {
+            [FontChoiceGroup.KreonRegular] = SelectedKreonRegularReplacementFilename,
+            [FontChoiceGroup.KreonBold] = SelectedKreonBoldReplacementFilename,
+            [FontChoiceGroup.Bitter] = SelectedBitterReplacementFilename,
+            [FontChoiceGroup.Spectral] = SelectedSpectralReplacementFilename,
+        };
+
+    private static bool SelectionsEqual(
+        Dictionary<FontChoiceGroup, string?> left,
+        Dictionary<FontChoiceGroup, string?> right)
+    {
+        foreach (FontChoiceGroup group in Enum.GetValues<FontChoiceGroup>())
+        {
+            if (!string.Equals(
+                    left.GetValueOrDefault(group),
+                    right.GetValueOrDefault(group),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool RequiresLocaleFontRefresh(
+        Dictionary<FontChoiceGroup, string?> selections)
+    {
+        foreach (FontChoiceGroup group in Enum.GetValues<FontChoiceGroup>())
+        {
+            string? previous = AppliedSelections.GetValueOrDefault(group);
+            string? current = selections.GetValueOrDefault(group);
+            if (string.Equals(previous, current, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (group == FontChoiceGroup.Spectral)
+            {
+                return true;
+            }
+
+            if ((previous is null) != (current is null))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void RefreshInstalledFonts(
+        Dictionary<FontChoiceGroup, string?> selections)
+    {
+        Dictionary<string, FontMutation> existing = Mutations.ToDictionary(
+            mutation => mutation.Spec.ThemeResourcePath,
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (ReplacementSpec spec in ReplacementSpecs)
+        {
+            if (spec.Optional && !ResourceLoader.Exists(spec.ThemeResourcePath))
+            {
+                continue;
+            }
+
+            string? desiredFilename = selections[spec.ChoiceGroup];
+            existing.TryGetValue(spec.ThemeResourcePath, out FontMutation? current);
+            if (current is not null
+                && string.Equals(
+                    current.ReplacementFilename,
+                    desiredFilename,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (current is not null)
+            {
+                RestoreMutation(current);
+                Mutations.Remove(current);
+            }
+
+            if (desiredFilename is null)
+            {
+                continue;
+            }
+
+            Font? target = current?.Target ?? ResourceLoader.Load<Font>(spec.ThemeResourcePath);
+            if (target is not FontVariation variation)
+            {
+                if (!spec.Optional)
+                {
+                    GD.PrintErr(
+                        $"[StS2ZhFont] {spec.ThemeResourcePath} did not load as FontVariation.");
+                }
+
+                continue;
+            }
+
+            try
+            {
+                FontMutation? next = PrepareMutation(spec, variation, desiredFilename);
+                if (next is not null)
+                {
+                    ApplyMutation(next);
+                    Mutations.Add(next);
+                }
+            }
+            catch (Exception exception)
+            {
+                GD.PrintErr(
+                    $"[StS2ZhFont] Could not refresh {spec.ChoiceGroup}: "
+                    + exception.Message);
+            }
+        }
+
+        RebuildActiveFontIds();
+        installed = Mutations.Count > 0;
+        installAttempted = installed;
+        if (selections[FontChoiceGroup.Spectral]
+            != AppliedSelections.GetValueOrDefault(FontChoiceGroup.Spectral))
+        {
+            SharedThemeFontControlPatch.ResetCachedTitleFont();
+        }
+    }
+
+    private static FontMutation? PrepareMutation(
+        ReplacementSpec spec,
+        FontVariation variation,
+        string replacementFilename)
+    {
+        FontFile replacement;
+        try
+        {
+            replacement = LoadReplacement(replacementFilename);
+        }
+        catch (Exception exception) when (
+            CustomFontStorage.IsCustomSourceKey(replacementFilename))
+        {
+            // A user file can disappear or become unreadable between import
+            // and the next locale refresh. Do not let one bad slot prevent the
+            // other selected fonts from installing.
+            GD.PrintErr(
+                $"[StS2ZhFont] Could not load custom font for {spec.ChoiceGroup}: "
+                + exception.Message);
+            return null;
+        }
+
+        bool useFallback = ShouldUseFallback(spec.ChoiceGroup, replacementFilename);
+        Font fallback = CreateFallbackFont(
+            spec.ChoiceGroup,
+            replacementFilename,
+            replacement,
+            useFallback);
+        Font? nativeFallback = useFallback
+            ? FontManager.GetSubstituteFont(ChineseLanguageCode, spec.NativeFontType)
+            : null;
+        if (useFallback && nativeFallback is null)
+        {
+            GD.PrintErr(
+                $"[StS2ZhFont] Native Chinese fallback for {spec.ChoiceGroup} "
+                + "could not be loaded.");
+        }
+
+        return new FontMutation(
+            spec,
+            variation,
+            variation.BaseFont,
+            replacement,
+            fallback,
+            replacementFilename,
+            useFallback,
+            useFallback ? CopyFallbacks(variation.Fallbacks) : null,
+            useFallback ? CopyEffectiveFallbacks(variation) : null,
+            nativeFallback);
+    }
+
+    private static void ApplyMutation(FontMutation mutation)
+    {
+        if (mutation.UseFallback)
+        {
+            mutation.Target.Fallbacks = AddCustomFallback(
+                mutation.EffectiveOriginalFallbacks,
+                mutation.Fallback,
+                mutation.NativeFallback);
+        }
+        else
+        {
+            mutation.Target.BaseFont = mutation.Replacement;
+        }
+    }
+
+    private static void RebuildActiveFontIds()
+    {
+        ActiveCustomFontIds.Clear();
+        ActiveFallbackFontIds.Clear();
+        foreach (FontMutation mutation in Mutations)
+        {
+            ActiveCustomFontIds.Add(mutation.Target.GetInstanceId());
+            ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
+            ActiveCustomFontIds.Add(mutation.Fallback.GetInstanceId());
+            if (mutation.UseFallback)
+            {
+                ActiveFallbackFontIds.Add(mutation.Target.GetInstanceId());
+                ActiveFallbackFontIds.Add(mutation.Replacement.GetInstanceId());
+                ActiveFallbackFontIds.Add(mutation.Fallback.GetInstanceId());
+            }
+        }
+    }
+
+    private static void CaptureAppliedSelections()
+    {
+        AppliedSelections.Clear();
+        foreach ((FontChoiceGroup group, string? filename) in CaptureSelectedFilenames())
+        {
+            AppliedSelections[group] = filename;
+        }
     }
 
     private static void RefreshLocaleFontOverrides()
@@ -460,12 +658,7 @@ internal static class SharedFontThemeManager
     {
         foreach (FontFile fontFile in LoadedFonts.Values)
         {
-            bool wasMsdfEnabled = fontFile.MultichannelSignedDistanceField;
             ConfigureMsdf(fontFile);
-            if (wasMsdfEnabled != fontFile.MultichannelSignedDistanceField)
-            {
-                fontFile.EmitChanged();
-            }
         }
     }
 
@@ -524,9 +717,8 @@ internal static class SharedFontThemeManager
 
     private static void ConfigureMsdf(FontFile fontFile)
     {
-        // The FontFile is still unused when first loaded, so no cache clear is
-        // needed. If the setting changes later, EmitChanged is issued by
-        // RefreshLoadedFontRendering.
+        // FontFile setters invalidate their own RIDs. The FontFile is still
+        // unused when first loaded, so no separate cache clear is needed.
         fontFile.MultichannelSignedDistanceField = StS2ZhFontConfig.EnableMsdfOptimization;
         fontFile.MsdfPixelRange = Math.Max(fontFile.MsdfPixelRange, TargetMsdfPixelRange);
         fontFile.MsdfSize = Math.Max(fontFile.MsdfSize, TargetMsdfSize);
@@ -540,7 +732,6 @@ internal static class SharedFontThemeManager
             {
                 FontMutation mutation = Mutations[index];
                 RestoreMutation(mutation);
-                mutation.Target.EmitChanged();
             }
 
             Mutations.Clear();
@@ -550,17 +741,28 @@ internal static class SharedFontThemeManager
             GD.Print("[StS2ZhFont] Restored original theme fonts.");
         }
 
+        AppliedSelections.Clear();
         SharedThemeFontControlPatch.ResetCachedTitleFont();
-        ReleaseCustomFontCache();
+        ReleaseUnusedCustomFontCache();
         installAttempted = false;
     }
 
-    private static void ReleaseCustomFontCache()
+    private static void ReleaseUnusedCustomFontCache()
     {
+        HashSet<string> selectedCustomKeys = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string? filename in CaptureSelectedFilenames().Values)
+        {
+            if (filename is not null && CustomFontStorage.IsCustomSourceKey(filename))
+            {
+                selectedCustomKeys.Add(filename);
+            }
+        }
+
         List<string> customKeys = new();
         foreach (string key in LoadedFonts.Keys)
         {
-            if (CustomFontStorage.IsCustomSourceKey(key))
+            if (CustomFontStorage.IsCustomSourceKey(key)
+                && !selectedCustomKeys.Contains(key))
             {
                 customKeys.Add(key);
             }
@@ -587,10 +789,12 @@ internal static class SharedFontThemeManager
         bool Optional = false);
 
     private sealed record FontMutation(
+        ReplacementSpec Spec,
         FontVariation Target,
         Font Original,
         FontFile Replacement,
         Font Fallback,
+        string ReplacementFilename,
         bool UseFallback,
         Godot.Collections.Array<Font>? OriginalFallbacks,
         Godot.Collections.Array<Font>? EffectiveOriginalFallbacks,
