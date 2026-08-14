@@ -22,10 +22,10 @@ internal static class SharedFontThemeManager
     [
         new(
             "res://themes/kreon_regular_shared.tres",
-            FontChoiceGroup.Kreon),
+            FontChoiceGroup.KreonRegular),
         new(
             "res://themes/kreon_bold_shared.tres",
-            FontChoiceGroup.Kreon),
+            FontChoiceGroup.KreonBold),
         new(
             "res://themes/bitter_medium_italic_glyph_space_one.tres",
             FontChoiceGroup.Bitter),
@@ -37,11 +37,11 @@ internal static class SharedFontThemeManager
         // that mod.
         new(
             "res://Loadout/themes/default/kreon_regular_shared.tres",
-            FontChoiceGroup.Kreon,
+            FontChoiceGroup.KreonRegular,
             Optional: true),
         new(
             "res://Loadout/themes/default/kreon_bold_shared.tres",
-            FontChoiceGroup.Kreon,
+            FontChoiceGroup.KreonBold,
             Optional: true),
         new(
             "res://Loadout/themes/default/bitter_medium_italic_glyph_space_one.tres",
@@ -106,11 +106,21 @@ internal static class SharedFontThemeManager
         _ => "CorpSrcWinSong-0.400.woff",
     };
 
-    private static string? SelectedKreonReplacementFilename => StS2ZhFontConfig.KreonFont switch
+    private static string? SelectedKreonRegularReplacementFilename => StS2ZhFontConfig.KreonRegularFont switch
     {
-        KreonFontChoice.GameDefault => null,
-        KreonFontChoice.ZhenKai => "KreonBold-ZhenKaiGB-Composite.woff",
-        _ => "KreonBold-ZhenKaiGB-Composite.woff",
+        KreonRegularFontChoice.GameDefault => null,
+        KreonRegularFontChoice.ZhenKai => "KreonRegular-ZhenKaiGB-Composite.woff",
+        // Reuse the Bold composite for the optional Regular-font choice so
+        // the game only loads two composite files in total.
+        KreonRegularFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+        _ => "KreonRegular-ZhenKaiGB-Composite.woff",
+    };
+
+    private static string? SelectedKreonBoldReplacementFilename => StS2ZhFontConfig.KreonBoldFont switch
+    {
+        KreonBoldFontChoice.GameDefault => null,
+        KreonBoldFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+        _ => "KreonBold-TsangerJinKai02W05-Composite.woff",
     };
 
     private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
@@ -281,7 +291,8 @@ internal static class SharedFontThemeManager
 
     private static string? ResolveReplacementFilename(ReplacementSpec spec) => spec.ChoiceGroup switch
     {
-        FontChoiceGroup.Kreon => SelectedKreonReplacementFilename,
+        FontChoiceGroup.KreonRegular => SelectedKreonRegularReplacementFilename,
+        FontChoiceGroup.KreonBold => SelectedKreonBoldReplacementFilename,
         FontChoiceGroup.Bitter => SelectedBitterReplacementFilename,
         FontChoiceGroup.Spectral => SelectedSpectralReplacementFilename,
         _ => null,
@@ -319,7 +330,8 @@ internal static class SharedFontThemeManager
 
     private enum FontChoiceGroup
     {
-        Kreon,
+        KreonRegular,
+        KreonBold,
         Bitter,
         Spectral,
     }

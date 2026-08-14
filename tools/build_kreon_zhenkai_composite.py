@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build a Kreon Bold font with ZhenKai glyphs added for missing codepoints.
+"""Build a Kreon font with CJK glyphs added for missing codepoints.
 
-The output deliberately starts with Kreon Bold, rather than with the Chinese
-font.  Consequently all glyphs already supplied by Kreon (including advance
-widths, kerning tables, and the font's vertical metrics) remain byte-for-byte
-the Kreon version.  Only codepoints absent from Kreon get a transformed
-ZhenKai outline.
+The output deliberately starts with the Kreon base font, rather than with the
+Chinese font.  Consequently all glyphs already supplied by Kreon (including its
+English letters, numbers, symbols, advance widths, kerning tables, and
+vertical metrics) remain the Kreon version.  Only codepoints absent from
+Kreon get a transformed CJK-font outline.
 """
 
 from __future__ import annotations
@@ -37,37 +37,35 @@ def bounds(font: TTFont, glyph_name: str):
 
 
 def derive_vertical_offset(
-    zhenkai: TTFont, reference: TTFont, scale: float
+    cjk_font: TTFont, reference: TTFont, scale: float
 ) -> tuple[int, int]:
-    """Match ZhenKai CJK visual centres to the game's native bold Chinese font."""
-    zhenkai_cmap = unicode_cmap(zhenkai)
+    """Match CJK-font visual centres to the game's native Chinese font."""
+    cjk_cmap = unicode_cmap(cjk_font)
     reference_cmap = unicode_cmap(reference)
     offsets: list[float] = []
 
     # CJK Unified Ideographs are a large, representative sample and avoid
     # punctuation whose intended vertical alignment is different.
     for codepoint in range(0x4E00, 0xA000):
-        zhenkai_glyph = zhenkai_cmap.get(codepoint)
+        cjk_glyph = cjk_cmap.get(codepoint)
         reference_glyph = reference_cmap.get(codepoint)
-        if not zhenkai_glyph or not reference_glyph:
+        if not cjk_glyph or not reference_glyph:
             continue
-        zhenkai_bounds = bounds(zhenkai, zhenkai_glyph)
+        cjk_bounds = bounds(cjk_font, cjk_glyph)
         reference_bounds = bounds(reference, reference_glyph)
-        if not zhenkai_bounds or not reference_bounds:
+        if not cjk_bounds or not reference_bounds:
             continue
-        zhenkai_center = (zhenkai_bounds[1] + zhenkai_bounds[3]) * scale / 2
+        cjk_center = (cjk_bounds[1] + cjk_bounds[3]) * scale / 2
         reference_center = (reference_bounds[1] + reference_bounds[3]) * scale / 2
-        offsets.append(reference_center - zhenkai_center)
+        offsets.append(reference_center - cjk_center)
 
     if not offsets:
         raise RuntimeError("No shared CJK glyphs found for baseline calibration")
     return round(statistics.median(offsets)), len(offsets)
 
 
-def set_family_names(font: TTFont) -> None:
-    family = "Kreon Bold ZhenKai GB Composite"
-    full_name = "Kreon Bold ZhenKai GB Composite"
-    postscript = "KreonBold-ZhenKaiGB-Composite"
+def set_family_names(font: TTFont, family: str, postscript: str) -> None:
+    full_name = family
     for platform_id, encoding_id, language_id in ((3, 1, 0x0409), (1, 0, 0)):
         font["name"].setName(family, 1, platform_id, encoding_id, language_id)
         font["name"].setName("Regular", 2, platform_id, encoding_id, language_id)
@@ -258,9 +256,11 @@ def add_cjk_latin_spacing(
 
 def build(
     kreon_path: Path,
-    zhenkai_path: Path,
+    cjk_font_path: Path,
     reference_path: Path,
     output_path: Path,
+    family_name: str,
+    postscript_name: str,
     vertical_offset_override: int | None,
     kreon_glyph_y_offset: int,
     digit_y_offset: int,
@@ -268,21 +268,21 @@ def build(
     latin_to_cjk_gap: int,
 ) -> None:
     kreon = TTFont(kreon_path)
-    zhenkai = TTFont(zhenkai_path)
+    cjk_font = TTFont(cjk_font_path)
     reference = TTFont(reference_path)
 
-    if "glyf" not in kreon or "glyf" not in zhenkai:
-        raise RuntimeError("Both the Kreon base and ZhenKai source must be TrueType glyf fonts")
+    if "glyf" not in kreon or "glyf" not in cjk_font:
+        raise RuntimeError("Both the Kreon base and CJK source must be TrueType glyf fonts")
 
-    scale = kreon["head"].unitsPerEm / zhenkai["head"].unitsPerEm
-    native_offset, calibrated_glyphs = derive_vertical_offset(zhenkai, reference, scale)
+    scale = kreon["head"].unitsPerEm / cjk_font["head"].unitsPerEm
+    native_offset, calibrated_glyphs = derive_vertical_offset(cjk_font, reference, scale)
     vertical_offset = (
         vertical_offset_override
         if vertical_offset_override is not None
         else native_offset
     )
     kreon_cmap = unicode_cmap(kreon)
-    zhenkai_cmap = unicode_cmap(zhenkai)
+    cjk_cmap = unicode_cmap(cjk_font)
 
     # Keep CJK glyphs independent: the offsets below only affect the original
     # Kreon coverage, and do not alter its advance widths or line metrics.
@@ -293,30 +293,30 @@ def build(
     new_glyphs: dict[str, object] = {}
     new_metrics: dict[str, tuple[int, int]] = {}
     new_cmap: dict[int, str] = {}
-    zhenkai_to_composite: dict[str, str] = {}
-    zhenkai_glyph_set = zhenkai.getGlyphSet()
+    cjk_to_composite: dict[str, str] = {}
+    cjk_glyph_set = cjk_font.getGlyphSet()
 
-    for codepoint, zhenkai_glyph_name in sorted(zhenkai_cmap.items()):
+    for codepoint, cjk_glyph_name in sorted(cjk_cmap.items()):
         # Kreon owns all shared codepoints.  This is the invariant that keeps
         # the original interface's Latin characters and metrics unchanged.
         if codepoint in kreon_cmap:
             continue
 
-        composite_glyph_name = zhenkai_to_composite.get(zhenkai_glyph_name)
+        composite_glyph_name = cjk_to_composite.get(cjk_glyph_name)
         if composite_glyph_name is None:
-            composite_glyph_name = f"zk{len(zhenkai_to_composite):05d}"
+            composite_glyph_name = f"cjk{len(cjk_to_composite):05d}"
             pen = TTGlyphPen(None)
             transformed_pen = TransformPen(
                 pen, (scale, 0, 0, scale, 0, vertical_offset)
             )
-            zhenkai_glyph_set[zhenkai_glyph_name].draw(transformed_pen)
+            cjk_glyph_set[cjk_glyph_name].draw(transformed_pen)
             new_glyphs[composite_glyph_name] = pen.glyph()
-            advance_width, left_side_bearing = zhenkai["hmtx"].metrics[zhenkai_glyph_name]
+            advance_width, left_side_bearing = cjk_font["hmtx"].metrics[cjk_glyph_name]
             new_metrics[composite_glyph_name] = (
                 round(advance_width * scale),
                 round(left_side_bearing * scale),
             )
-            zhenkai_to_composite[zhenkai_glyph_name] = composite_glyph_name
+            cjk_to_composite[cjk_glyph_name] = composite_glyph_name
             glyph_order.append(composite_glyph_name)
         new_cmap[codepoint] = composite_glyph_name
 
@@ -341,7 +341,7 @@ def build(
         cjk_to_latin_gap,
         latin_to_cjk_gap,
     )
-    set_family_names(kreon)
+    set_family_names(kreon, family_name, postscript_name)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     kreon.save(output_path)
     print(
@@ -363,9 +363,26 @@ def build(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--kreon", type=Path, required=True)
-    parser.add_argument("--zhenkai", type=Path, required=True)
+    parser.add_argument(
+        "--cjk-font",
+        "--zhenkai",
+        dest="cjk_font",
+        type=Path,
+        required=True,
+        help="TrueType CJK source font; --zhenkai is retained as a compatibility alias.",
+    )
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--family-name",
+        default="Kreon Bold ZhenKai GB Composite",
+        help="Output family name; defaults to the legacy Bold/ZhenKai name.",
+    )
+    parser.add_argument(
+        "--postscript-name",
+        default="KreonBold-ZhenKaiGB-Composite",
+        help="Output PostScript name; defaults to the legacy Bold/ZhenKai name.",
+    )
     parser.add_argument(
         "--vertical-offset",
         type=int,
@@ -398,9 +415,11 @@ def main() -> None:
     args = parser.parse_args()
     build(
         args.kreon,
-        args.zhenkai,
+        args.cjk_font,
         args.reference,
         args.output,
+        args.family_name,
+        args.postscript_name,
         args.vertical_offset,
         args.kreon_glyph_y_offset,
         args.digit_y_offset,

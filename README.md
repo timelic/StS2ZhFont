@@ -2,14 +2,15 @@
 
 《杀戮尖塔 2》中文字体 Mod。它不是将所有中文文本粗暴替换成同一字体；进入简中时会按游戏共享主题中的英文字体家族，一次性安装对应的中文字体。
 
-本 Mod 依赖 BaseLib，并在 BaseLib 的模组配置页提供字体设置。标题字体默认使用司源赢宋，也可以切换为南西初夏宋(更窄)、寒蝉锦书宋(更宽)或游戏默认字体；界面与数字、正文斜体也可以分别选择替换字体或游戏默认字体。
+本 Mod 依赖 BaseLib，并在 BaseLib 的模组配置页提供字体设置。标题字体默认使用司源赢宋，也可以切换为南西初夏宋(更窄)、寒蝉锦书宋(更宽)或游戏默认字体；Kreon Regular、Kreon Bold 和正文斜体也可以分别选择替换字体或游戏默认字体。
 
 此外，Mod 默认会对替换字体启用 Godot MSDF 渲染，使高分辨率下的中文更清晰。设置页还可以暂时恢复游戏默认字体，或关闭 MSDF 字体显示优化；离开简中时会恢复游戏原始字体资源。
 
 ## 设置项
 
 - `标题字体`：在司源赢宋、南西初夏宋(更窄)、寒蝉锦书宋(更宽)和游戏默认字体之间选择 Spectral 中文字体。
-- `界面与数字字体`：在臻楷中文(Kreon 风格)和游戏默认字体之间选择 Kreon 中文字体。
+- `Kreon Regular 字体`：默认使用霞鹜臻楷，也可以切换为仓耳今楷02 W05或游戏默认字体。
+- `Kreon Bold 字体`：在仓耳今楷02 W05和游戏默认字体之间选择 Kreon Bold 中文字体（试验项）。
 - `正文斜体字体`：在獅尾四季春加糖和游戏默认字体之间选择 Bitter 中文字体。
 - `开启 MSDF 字体显示优化`：默认开启，为替换字体启用 Godot MSDF 高分辨率渲染。
 
@@ -18,7 +19,8 @@
 | 游戏原英文字体 | 中文替换字体 | 说明 |
 | --- | --- | --- |
 | Bitter | `SweiSpringSugarCJKsc-SemiBold.woff` | 獅尾四季春加糖 SC SemiBold 的无损 WOFF 封装。 |
-| Kreon Regular / Bold | `KreonBold-ZhenKaiGB-Composite.woff` | 以 Kreon Bold 为母版，加入臻楷中文；中文上移 30 单位，原 Kreon 可见字符上移 35 单位。 |
+| Kreon Regular | `KreonRegular-ZhenKaiGB-Composite.woff` | 默认以 Kreon Regular 为母版加入霞鹜臻楷中文；设置项也可复用 Bold 的仓耳合成字体。 |
+| Kreon Bold | `KreonBold-TsangerJinKai02W05-Composite.woff` | 以 Kreon Bold 为母版，加入仓耳今楷02 W05中文；相较上一版再下移 30 单位，英文、数字、符号保留 Kreon Bold。按仓耳官网条件可免费分发和使用。 |
 | Source Code Pro | 不替换 | 保留游戏原样。 |
 | Spectral | 默认 `CorpSrcWinSong-0.400.woff`；可选 `NanXiChuXiaSong-Shifted.woff` / `ChillJinshuSong-CompactRegular.woff` | 三者均替换游戏 Spectral 对应的中文字体；默认司源赢宋。 |
 
@@ -86,7 +88,7 @@ rsync -a --delete \
 
 ## 生成创意工坊发布包
 
-发布包只带实际运行时会加载的五份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。TTF/OTF 会转换为 WOFF，保留全部字形、字符映射和文字布局表。PCK 只包含 BaseLib 设置页需要的 `settings_ui.json`。
+发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。TTF/OTF 会转换为 WOFF，保留全部字形、字符映射和文字布局表。PCK 只包含 BaseLib 设置页需要的 `settings_ui.json`。
 
 先让 Python 找到 FontTools，并使用本机 .NET SDK：
 
@@ -109,7 +111,7 @@ env \
 - `StS2ZhFont.dll`
 - `StS2ZhFont.pck`
 - `metadata.json`
-- 五份实际使用的 `.woff` 字体
+- 六份实际使用的 `.woff` 字体
 - `THIRD_PARTY_NOTICES.md`
 - `OFL-1.1.txt`
 - `SHA256SUMS.txt`（用于核对上传内容）
@@ -172,19 +174,36 @@ DLL、PCK 或字体不会自动生效。开发版和正式版目录可以同时�
 export PYTHONPATH="/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28gi"
 ```
 
-### 构建 Kreon + 臻楷合成字体
+### 构建 Kreon + CJK 合成字体
 
-该工具以 Kreon Bold 为母版，只将 Kreon 不覆盖的码位补入臻楷。字宽、行高不变；可分别调节中文、原 Kreon、数字的轮廓位置。
+该工具以对应的 Kreon Regular 或 Bold 为母版，只将 Kreon 不覆盖的码位补入 CJK 字体。这样 Kreon 的英文、数字、符号、字宽、行高和布局表都会保留；可分别调节中文、原 Kreon、数字的轮廓位置。
+
+```bash
+python3 tools/build_kreon_zhenkai_composite.py \
+  --kreon extracted/game-fonts/english/Kreon-Regular.ttf \
+  --cjk-font fonts/ZhenKai_GBK-Regular.ttf \
+  --reference extracted/game-fonts/zhs/SourceHanSerifSC-Bold.otf \
+  --family-name 'Kreon Regular ZhenKai GB Composite' \
+  --postscript-name KreonRegular-ZhenKaiGB-Composite \
+  --vertical-offset 30 \
+  --kreon-glyph-y-offset 35 \
+  --digit-y-offset 0 \
+  --output fonts/generated/KreonRegular-ZhenKaiGB-Composite.ttf
+```
+
+Kreon Bold 的试验字体使用用户提供的仓耳今楷文件：
 
 ```bash
 python3 tools/build_kreon_zhenkai_composite.py \
   --kreon extracted/game-fonts/english/Kreon-Bold.ttf \
-  --zhenkai fonts/ZhenKai_GBK-Regular.ttf \
+  --cjk-font fonts/TsangerJinKai02-W05.ttf \
   --reference extracted/game-fonts/zhs/SourceHanSerifSC-Bold.otf \
-  --vertical-offset 30 \
+  --family-name 'Kreon Bold Tsanger JinKai02 W05 Composite' \
+  --postscript-name KreonBold-TsangerJinKai02W05-Composite \
+  --vertical-offset -30 \
   --kreon-glyph-y-offset 35 \
   --digit-y-offset 0 \
-  --output fonts/generated/KreonBold-ZhenKaiGB-Composite.ttf
+  --output fonts/generated/KreonBold-TsangerJinKai02W05-Composite.ttf
 ```
 
 合成字体还会通过 GPOS 仅为相邻的中文与 ASCII 字母/数字组合补足视觉间距；普通中文之间的字宽不变。

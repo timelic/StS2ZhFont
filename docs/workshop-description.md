@@ -8,7 +8,7 @@
 
 让《杀戮尖塔 2》的简体中文界面保留原有的英文字体风格。
 
-本 Mod 不会把所有中文统一替换为同一套字体：它会沿用游戏共享主题的英文字体家族，为中文安装相应的字体。Kreon 风格标题、菜单与数值，Spectral 风格展示文字，以及 Bitter 风格文本会使用各自匹配的中文字体；等宽的 Source Code Pro 则维持游戏原样。
+本 Mod 不会把所有中文统一替换为同一套字体：它会沿用游戏共享主题的英文字体家族，为中文安装相应的字体。Kreon Regular 菜单、Kreon Bold 数值，Spectral 风格展示文字，以及 Bitter 风格文本会使用各自匹配的中文字体；等宽的 Source Code Pro 则维持游戏原样。
 
 同时，Mod 会为中文字体启用 MSDF 渲染，让高分辨率下的笔画更清晰锐利。
 
@@ -17,7 +17,7 @@
 - 仅影响简体中文（`zhs`）与字体渲染，不修改文本、数值或玩法。
 - 按原英文字体风格分别匹配中文字体，而不是全局粗暴替换。
 - 支持语言切换，并在切换离开简中时恢复游戏原始字体。
-- 依赖 BaseLib；可在 BaseLib 的模组配置页分别选择标题字体、界面与数字字体、正文斜体字体，也可以对每一类暂时恢复游戏默认字体，并开关 MSDF 字体显示优化。`affects_gameplay` 为 `false`。
+- 依赖 BaseLib；可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体，也可以对每一类暂时恢复游戏默认字体，并开关 MSDF 字体显示优化。`affects_gameplay` 为 `false`。
 
 ### 兼容性与说明
 
@@ -28,7 +28,7 @@
 
 ### 致谢
 
-内置字体分别来自 Source Han Serif、Kreon、LXGW ZhenKai、南西初夏宋、司源赢宋与寒蝉锦书宋；详细版权与许可见 Mod 文件夹中的 `THIRD_PARTY_NOTICES.md`。
+内置字体分别来自 Source Han Serif、Kreon、仓耳今楷02 W05、南西初夏宋、司源赢宋与寒蝉锦书宋；详细版权与许可见 Mod 文件夹中的 `THIRD_PARTY_NOTICES.md`。
 
 ## English description
 
@@ -42,15 +42,15 @@ MSDF rendering for sharper high-resolution text.
 - Requires BaseLib for the in-game font settings: independent title, interface/number, and body-italic font choices, per-family default-font fallback, and the MSDF rendering toggle.
 - Do not enable alongside another Chinese font replacement Mod.
 
-Built-in fonts include Source Han Serif, Kreon, LXGW ZhenKai, NanXiChuXiaSong,
-SiYuanYingSong, and ChillJinshuSong. See `THIRD_PARTY_NOTICES.md` for full
-notices and licences.
+Built-in fonts include Source Han Serif, Kreon, TsangerJinKai02,
+NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. See
+`THIRD_PARTY_NOTICES.md` for full notices and licences.
 
 ## 更新说明
 
 `v0.2.0`
 
-- 增加 BaseLib 模组配置页，可分别选择标题字体、界面与数字字体、正文斜体字体，并为每一类提供默认字体回退与 MSDF 优化开关。
+- 增加 BaseLib 模组配置页，可分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体，并为每一类提供默认字体回退与 MSDF 优化开关。
 - 新增两份字体并转换为 WOFF 随 Mod 发布。
 
 `v0.1.6`

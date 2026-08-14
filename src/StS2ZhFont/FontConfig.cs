@@ -10,10 +10,17 @@ internal enum SpectralFontChoice
     ChillJinShuSong,
 }
 
-internal enum KreonFontChoice
+internal enum KreonRegularFontChoice
 {
     GameDefault,
     ZhenKai,
+    TsangerJinKai,
+}
+
+internal enum KreonBoldFontChoice
+{
+    GameDefault,
+    TsangerJinKai,
 }
 
 internal enum BitterFontChoice
@@ -27,7 +34,9 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     [ConfigSection("FontSettings")]
     public static SpectralFontChoice SpectralFont { get; set; } = SpectralFontChoice.SiYuanYingSong;
 
-    public static KreonFontChoice KreonFont { get; set; } = KreonFontChoice.ZhenKai;
+    public static KreonRegularFontChoice KreonRegularFont { get; set; } = KreonRegularFontChoice.ZhenKai;
+
+    public static KreonBoldFontChoice KreonBoldFont { get; set; } = KreonBoldFontChoice.TsangerJinKai;
 
     public static BitterFontChoice BitterFont { get; set; } = BitterFontChoice.SweiSpringSugar;
 
