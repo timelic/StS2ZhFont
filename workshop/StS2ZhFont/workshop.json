@@ -1,8 +1,8 @@
 {
   "title": "铁画银钩 | 细致地优化中文字体",
-  "description": "让《杀戮尖塔 2》的中文界面保留原有的英文字体风格。\n\n- 本 Mod 会识别控件原本使用的英文字体家族，并为中文选择相应字体；同时启用 MSDF 渲染，使高分辨率下的笔画更清晰。\n- 可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体；每一类都可以恢复游戏默认字体。\n- 支持为每个字体角色导入 TTF、OTF、WOFF 或 WOFF2 自定义字体；字体仅保存在本机，不随创意工坊上传。\n- 自定义字体会保留游戏原生中文 fallback。\n- 标题字体可选择司源赢宋、南西初夏宋(更窄)、寒蝉锦书宋(更宽)或游戏默认字体。\n- 设置页还可以开关 MSDF 字体显示优化和字间距优化。\n- 完整保留英文的数字、字母和符号字体，搭配中文字体，获得更原汁原味的游戏体验。\n- 仅影响中文和字体渲染，不修改文本、数值或玩法。\n- 依赖 BaseLib。\n\nP.S. 请勿与其他替换中文字体的 Mod 同时启用。若遇显示异常，请附上 godot.log 和界面截图反馈。\n\nBundled fonts: Swei Spring CJK, LXGW ZhenKai, TsangerJinKai02, NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. Kreon is supplied by the game and is not redistributed by this Mod. License notices are included in the Mod files.\n\n[更新历史]\n260814：新增每个字体角色的自定义字体导入，支持 TTF、OTF、WOFF 或 WOFF2；自定义字体仅保存在本机。\n260814：拆分 Kreon Regular 与 Kreon Bold 字体设置；Kreon Regular/Bold 均试用仓耳今楷02 W05，并保留 MSDF 优化开关。",
+  "description": "让《杀戮尖塔 2》的中文界面保留原有的英文字体风格。\n\n- 本 Mod 会识别控件原本使用的英文字体家族，并为中文选择相应字体；同时启用 MSDF 渲染，使高分辨率下的笔画更清晰。\n- 可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体；每一类都可以恢复游戏默认字体。\n- 支持为每个字体角色导入 TTF、OTF、WOFF 或 WOFF2 自定义字体；字体仅保存在本机，不随创意工坊上传。\n- 自定义字体会保留游戏原生中文 fallback。\n- 标题字体可选择司源赢宋、南西初夏宋(更窄)、寒蝉锦书宋(更宽)或游戏默认字体。\n- 设置页还可以开关 MSDF 字体显示优化和字间距优化。\n- 完整保留英文的数字、字母和符号字体，搭配中文字体，获得更原汁原味的游戏体验。\n- 仅影响中文和字体渲染，不修改文本、数值或玩法。\n- 依赖 BaseLib。\n\nP.S. 请勿与其他替换中文字体的 Mod 同时启用。若遇显示异常，请附上 godot.log 和界面截图反馈。\n\nBundled fonts: Swei Spring CJK, LXGW ZhenKai, TsangerJinKai02, NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. Kreon is supplied by the game and is not redistributed by this Mod. License notices are included in the Mod files.\n\n[更新历史]\n260815：极大程度改善游戏打开速度。\n260814：新增每个字体角色的自定义字体导入，支持 TTF、OTF、WOFF 或 WOFF2；自定义字体仅保存在本机。\n260814：拆分 Kreon Regular 与 Kreon Bold 字体设置；Kreon Regular/Bold 均试用仓耳今楷02 W05，并保留 MSDF 优化开关。",
   "visibility": "public",
-  "changeNote": "v0.3.1：更新字体设置文案，继续支持自定义字体导入。",
+  "changeNote": "v0.4.0：极大程度改善游戏打开速度。",
   "tags": [],
   "dependencies": [3737335127],
   "contentDescriptors": []
