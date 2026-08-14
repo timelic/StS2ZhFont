@@ -49,6 +49,10 @@ NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. See
 
 ## 更新说明
 
+`v0.3.1`
+
+- 更新字体设置文案，继续支持自定义字体导入。
+
 `v0.3.0`
 
 - 新增每个字体角色的自定义字体导入，支持 TTF、OTF、WOFF 和 WOFF2；自定义字体保存在本机，不随创意工坊上传。
