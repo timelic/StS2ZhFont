@@ -56,6 +56,7 @@ internal static class SharedFontThemeManager
     private static readonly Dictionary<string, FontFile> LoadedFonts =
         new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<FontMutation> Mutations = new();
+    private static readonly HashSet<ulong> ActiveCustomFontIds = new();
     private static bool installAttempted;
     private static bool installed;
 
@@ -64,16 +65,36 @@ internal static class SharedFontThemeManager
     internal static FontFile? GetLoadedReplacement(string filename) =>
         LoadedFonts.TryGetValue(filename, out FontFile? replacement) ? replacement : null;
 
-    internal static bool IsCustomReplacement(Font? font)
+    internal static bool UsesCustomReplacement(Font? font)
     {
-        if (font is null)
+        // Theme resources frequently wrap the shared family font in another
+        // FontVariation to adjust spacing or vertical alignment.  Controls see
+        // that outer variation, not necessarily the exact resource mutated by
+        // InstallForChinese, so compare the full BaseFont chain.
+        const int MaxVariationDepth = 32;
+        for (int depth = 0; font is not null && depth < MaxVariationDepth; depth++)
         {
-            return false;
+            ulong fontInstanceId = font.GetInstanceId();
+            if (ActiveCustomFontIds.Contains(fontInstanceId))
+            {
+                return true;
+            }
+
+            if (font is not FontVariation variation)
+            {
+                return false;
+            }
+
+            Font? baseFont = variation.BaseFont;
+            if (baseFont is null || baseFont.GetInstanceId() == fontInstanceId)
+            {
+                return false;
+            }
+
+            font = baseFont;
         }
 
-        ulong fontInstanceId = font.GetInstanceId();
-        return Mutations.Any(
-            mutation => mutation.Target.GetInstanceId() == fontInstanceId);
+        return false;
     }
 
     internal static string? SelectedSpectralReplacementFilename => StS2ZhFontConfig.SpectralFont switch
@@ -161,6 +182,12 @@ internal static class SharedFontThemeManager
             }
 
             Mutations.AddRange(prepared);
+            foreach (FontMutation mutation in prepared)
+            {
+                ActiveCustomFontIds.Add(mutation.Target.GetInstanceId());
+                ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
+            }
+
             installed = prepared.Count > 0;
             GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts.");
         }
@@ -282,6 +309,7 @@ internal static class SharedFontThemeManager
             }
 
             Mutations.Clear();
+            ActiveCustomFontIds.Clear();
             installed = false;
             GD.Print("[StS2ZhFont] Restored original theme fonts.");
         }
