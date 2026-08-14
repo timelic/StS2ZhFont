@@ -110,6 +110,13 @@
     <None Include="../../fonts/release/ChillJinshuSong-CompactRegular.woff" Link="ChillJinshuSong-CompactRegular.woff" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <!-- DEV A/B build: load the original CJK files as Godot fallbacks instead
+         of loading the generated Kreon+CJK composite files. -->
+    <None Include="../../fonts/ZhenKai_GBK-Regular.ttf" Link="ZhenKai_GBK-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fonts/TsangerJinKai02-W05.ttf" Link="TsangerJinKai02-W05.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <Target Name="GenerateModPck" AfterTargets="Build">
     <Exec
       Command="python3 &quot;$(MSBuildProjectDirectory)/../../tools/build_pck.py&quot; --source &quot;$(MSBuildProjectDirectory)/StS2ZhFont&quot; --output &quot;$(TargetDir)$(ModId).pck&quot; --prefix &quot;$(ModId)&quot;" />

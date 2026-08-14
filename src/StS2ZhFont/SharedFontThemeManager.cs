@@ -18,6 +18,15 @@ internal static class SharedFontThemeManager
 
     private const int TargetMsdfPixelRange = 24;
     private const int TargetMsdfSize = 48;
+#if DEBUG
+    // These values deliberately affect only the fallback A/B build. Godot
+    // applies FontVariation spacing in pixels, so keep the first trial subtle
+    // enough for the game's small UI labels as well as its large titles.
+    private const int DevFallbackSpacingTop = 2;
+    private const int DevFallbackSpacingBottom = 3;
+    private const float DevZhenKaiBaselineOffset = -0.025f;
+    private const float DevTsangerBaselineOffset = 0.025f;
+#endif
 
     private static readonly ReplacementSpec[] ReplacementSpecs =
     [
@@ -123,22 +132,39 @@ internal static class SharedFontThemeManager
     private static string? SelectedKreonRegularReplacementFilename => StS2ZhFontConfig.KreonRegularFont switch
     {
         KreonRegularFontChoice.GameDefault => null,
+#if DEBUG
+        KreonRegularFontChoice.ZhenKai => "ZhenKai_GBK-Regular.ttf",
+        KreonRegularFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
+#else
         KreonRegularFontChoice.ZhenKai => "KreonRegular-ZhenKaiGB-Composite.woff",
         // Reuse the Bold composite for the optional Regular-font choice so
         // the game only loads two composite files in total.
         KreonRegularFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+#endif
         KreonRegularFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonRegularCustomFont),
+#if DEBUG
+        _ => "ZhenKai_GBK-Regular.ttf",
+#else
         _ => "KreonRegular-ZhenKaiGB-Composite.woff",
+#endif
     };
 
     private static string? SelectedKreonBoldReplacementFilename => StS2ZhFontConfig.KreonBoldFont switch
     {
         KreonBoldFontChoice.GameDefault => null,
+#if DEBUG
+        KreonBoldFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
+#else
         KreonBoldFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+#endif
         KreonBoldFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonBoldCustomFont),
+#if DEBUG
+        _ => "TsangerJinKai02-W05.ttf",
+#else
         _ => "KreonBold-TsangerJinKai02W05-Composite.woff",
+#endif
     };
 
     private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
@@ -214,7 +240,12 @@ internal static class SharedFontThemeManager
                         + exception.Message);
                     continue;
                 }
-                bool useFallback = CustomFontStorage.IsCustomSourceKey(replacementFilename);
+                bool useFallback = ShouldUseFallback(spec.ChoiceGroup, replacementFilename);
+                Font fallback = CreateFallbackFont(
+                    spec.ChoiceGroup,
+                    replacementFilename,
+                    replacement,
+                    useFallback);
                 Font? nativeFallback = useFallback
                     ? FontManager.GetSubstituteFont(ChineseLanguageCode, spec.NativeFontType)
                     : null;
@@ -228,6 +259,7 @@ internal static class SharedFontThemeManager
                     variation,
                     variation.BaseFont,
                     replacement,
+                    fallback,
                     useFallback,
                     useFallback ? CopyFallbacks(variation.Fallbacks) : null,
                     nativeFallback));
@@ -239,7 +271,7 @@ internal static class SharedFontThemeManager
                 {
                     mutation.Target.Fallbacks = AddCustomFallback(
                         mutation.OriginalFallbacks,
-                        mutation.Replacement,
+                        mutation.Fallback,
                         mutation.NativeFallback);
                 }
                 else
@@ -255,10 +287,15 @@ internal static class SharedFontThemeManager
             {
                 ActiveCustomFontIds.Add(mutation.Target.GetInstanceId());
                 ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
+                ActiveCustomFontIds.Add(mutation.Fallback.GetInstanceId());
             }
 
             installed = prepared.Count > 0;
+#if DEBUG
+            GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts (DEV fallback spacing A/B).");
+#else
             GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts.");
+#endif
         }
         catch (Exception exception)
         {
@@ -359,6 +396,55 @@ internal static class SharedFontThemeManager
         _ => null,
     };
 
+    private static bool ShouldUseFallback(
+        FontChoiceGroup choiceGroup,
+        string replacementFilename)
+    {
+        if (CustomFontStorage.IsCustomSourceKey(replacementFilename))
+        {
+            return true;
+        }
+
+#if DEBUG
+        // The DEV build intentionally exercises Godot's native fallback path
+        // for the two Kreon families. Release keeps the shipped composite
+        // fonts until the visual A/B check is complete.
+        return choiceGroup is FontChoiceGroup.KreonRegular or FontChoiceGroup.KreonBold;
+#else
+        return false;
+#endif
+    }
+
+    private static Font CreateFallbackFont(
+        FontChoiceGroup choiceGroup,
+        string replacementFilename,
+        FontFile replacement,
+        bool useFallback)
+    {
+#if DEBUG
+        if (useFallback
+            && !CustomFontStorage.IsCustomSourceKey(replacementFilename)
+            && choiceGroup is FontChoiceGroup.KreonRegular or FontChoiceGroup.KreonBold)
+        {
+            float baselineOffset = string.Equals(
+                replacementFilename,
+                "ZhenKai_GBK-Regular.ttf",
+                StringComparison.OrdinalIgnoreCase)
+                ? DevZhenKaiBaselineOffset
+                : DevTsangerBaselineOffset;
+            return new FontVariation
+            {
+                BaseFont = replacement,
+                BaselineOffset = baselineOffset,
+                SpacingTop = DevFallbackSpacingTop,
+                SpacingBottom = DevFallbackSpacingBottom,
+            };
+        }
+#endif
+
+        return replacement;
+    }
+
     private static void ConfigureMsdf(FontFile fontFile)
     {
         // The FontFile is still unused when first loaded, so no cache clear is
@@ -426,6 +512,7 @@ internal static class SharedFontThemeManager
         FontVariation Target,
         Font Original,
         FontFile Replacement,
+        Font Fallback,
         bool UseFallback,
         Godot.Collections.Array<Font>? OriginalFallbacks,
         Font? NativeFallback);
@@ -444,7 +531,7 @@ internal static class SharedFontThemeManager
 
     private static Godot.Collections.Array<Font> AddCustomFallback(
         Godot.Collections.Array<Font>? originalFallbacks,
-        FontFile replacement,
+        Font replacement,
         Font? nativeFallback)
     {
         Godot.Collections.Array<Font> fallbacks = new();

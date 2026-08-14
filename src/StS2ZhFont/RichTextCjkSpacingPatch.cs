@@ -41,6 +41,18 @@ internal static class RichTextCjkSpacing
         | RegexOptions.IgnorePatternWhitespace
         | RegexOptions.CultureInvariant);
 
+#if DEBUG
+    // In the fallback A/B build, GPOS can no longer add space across the
+    // Kreon/CJK font boundary even when the text uses one RichText span.
+    private static readonly Regex PlainBoundary = new(
+        $@"(?:(?<han_to_value>[{HanRanges}])(?=[{AsciiValueCharacters}])
+            |(?<value_to_han>[{AsciiValueCharacters}])(?=[{HanRanges}]))",
+        RegexOptions.Compiled
+        | RegexOptions.IgnoreCase
+        | RegexOptions.IgnorePatternWhitespace
+        | RegexOptions.CultureInvariant);
+#endif
+
     internal static string AddFallbackSpacing(string text)
     {
         if (string.IsNullOrEmpty(text)
@@ -48,12 +60,22 @@ internal static class RichTextCjkSpacing
                 LocManager.Instance?.Language,
                 SharedFontThemeManager.ChineseLanguageCode,
                 StringComparison.OrdinalIgnoreCase)
-            || !MayContainColourBoundary(text))
+            || !MayContainCjkBoundary(text))
+        {
+            return text;
+        }
+
+#if DEBUG
+        string withColourBoundaries = ColourBoundary.Replace(text, ReplaceBoundary);
+        return PlainBoundary.Replace(withColourBoundaries, ReplacePlainBoundary);
+#else
+        if (text.IndexOf('[') < 0)
         {
             return text;
         }
 
         return ColourBoundary.Replace(text, ReplaceBoundary);
+#endif
     }
 
     private static string ReplaceBoundary(Match match)
@@ -96,13 +118,21 @@ internal static class RichTextCjkSpacing
             + $"{match.Groups["value_open_han_open"].Value}{match.Groups["value_open_han_han"].Value}";
     }
 
-    private static bool MayContainColourBoundary(string text)
+#if DEBUG
+    private static string ReplacePlainBoundary(Match match)
     {
-        if (text.IndexOf('[') < 0)
+        if (match.Groups["han_to_value"].Success)
         {
-            return false;
+            return match.Groups["han_to_value"].Value
+                + BoundarySpace;
         }
 
+        return match.Groups["value_to_han"].Value + ReverseBoundarySpace;
+    }
+#endif
+
+    private static bool MayContainCjkBoundary(string text)
+    {
         bool containsHan = false;
         bool containsAsciiValue = false;
         foreach (char character in text)
@@ -145,6 +175,15 @@ internal static class RichTextLabelSetTextCjkSpacingPatch
         }
     }
 }
+
+#if DEBUG
+[HarmonyPatch(typeof(Label), nameof(Label.SetText))]
+internal static class LabelSetTextCjkSpacingPatch
+{
+    private static void Prefix(ref string text) =>
+        text = RichTextCjkSpacing.AddFallbackSpacing(text);
+}
+#endif
 
 [HarmonyPatch(typeof(RichTextLabel), nameof(RichTextLabel.ParseBbcode))]
 internal static class RichTextLabelParseBbcodeCjkSpacingPatch
