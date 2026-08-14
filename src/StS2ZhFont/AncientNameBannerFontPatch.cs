@@ -45,6 +45,7 @@ internal static class SharedThemeFontControlPatch
             // particular shared theme resource has a selected replacement.
             // This keeps the three font choices independent: a family set to
             // the default can still use the game's normal Chinese fallback.
+            control.RemoveThemeFontOverride(themeFontName);
             return !SharedFontThemeManager.IsCustomReplacement(
                 control.GetThemeFont(themeFontName));
         }

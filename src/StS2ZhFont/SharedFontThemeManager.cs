@@ -183,6 +183,32 @@ internal static class SharedFontThemeManager
         string language = LocManager.Instance?.Language ?? string.Empty;
         RestoreOriginals();
         SynchronizeLanguage(language);
+        RefreshLocaleFontOverrides();
+    }
+
+    private static void RefreshLocaleFontOverrides()
+    {
+        LocManager? locManager = LocManager.Instance;
+        if (locManager is null)
+        {
+            return;
+        }
+
+        MethodInfo? triggerLocaleChange = typeof(LocManager).GetMethod(
+            "TriggerLocaleChange",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            types: Type.EmptyTypes,
+            modifiers: null);
+
+        try
+        {
+            triggerLocaleChange?.Invoke(locManager, null);
+        }
+        catch (Exception exception)
+        {
+            GD.PrintErr($"[StS2ZhFont] Could not refresh locale font overrides: {exception.Message}");
+        }
     }
 
     private static FontFile LoadReplacement(string filename)
