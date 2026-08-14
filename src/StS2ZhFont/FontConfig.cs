@@ -47,7 +47,6 @@ internal enum CustomFontSlot
 
 internal sealed class StS2ZhFontConfig : SimpleModConfig
 {
-    [ConfigSection("FontSettings")]
     public static SpectralFontChoice SpectralFont { get; set; } = SpectralFontChoice.SiYuanYingSong;
 
     [ConfigVisibleIf(nameof(SpectralFont), SpectralFontChoice.Custom)]
@@ -78,6 +77,7 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
     public static bool EnableMsdfOptimization { get; set; } = true;
 
+    [ConfigHideInUI]
     public static bool EnableFontSpacingOptimization { get; set; } = true;
 
     [ConfigHideInUI]
@@ -99,6 +99,7 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     public override void SetupConfigUI(Control optionContainer)
     {
         GenerateOptionsForAllProperties(optionContainer);
+        AddFontSpacingOption(optionContainer);
         AddFontChangeWarning(optionContainer);
         AddCustomFontWarning(optionContainer);
         AddRestoreDefaultsButton(optionContainer);
@@ -109,6 +110,15 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     {
         ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredOptions();
         OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
+    }
+
+    private void AddFontSpacingOption(Control optionContainer)
+    {
+        var property = typeof(StS2ZhFontConfig).GetProperty(
+            nameof(EnableFontSpacingOptimization))
+            ?? throw new InvalidOperationException(
+                $"Could not find {nameof(EnableFontSpacingOptimization)}.");
+        optionContainer.AddChild(CreateToggleOption(property));
     }
 
     private void AddFontChangeWarning(Control optionContainer)
