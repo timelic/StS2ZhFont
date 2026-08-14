@@ -41,9 +41,9 @@ internal static class RichTextCjkSpacing
         | RegexOptions.IgnorePatternWhitespace
         | RegexOptions.CultureInvariant);
 
-#if DEBUG
-    // In the fallback A/B build, GPOS can no longer add space across the
-    // Kreon/CJK font boundary even when the text uses one RichText span.
+    // GPOS cannot add space across the Kreon/CJK font boundary even when the
+    // text uses one RichText span, so apply the same narrow boundary fallback
+    // in DEV and Release.
     private static readonly Regex PlainBoundary = new(
         $@"(?:(?<han_to_value>[{HanRanges}])(?=[{AsciiValueCharacters}])
             |(?<value_to_han>[{AsciiValueCharacters}])(?=[{HanRanges}]))",
@@ -51,7 +51,6 @@ internal static class RichTextCjkSpacing
         | RegexOptions.IgnoreCase
         | RegexOptions.IgnorePatternWhitespace
         | RegexOptions.CultureInvariant);
-#endif
 
     internal static string AddFallbackSpacing(string text)
     {
@@ -65,17 +64,8 @@ internal static class RichTextCjkSpacing
             return text;
         }
 
-#if DEBUG
         string withColourBoundaries = ColourBoundary.Replace(text, ReplaceBoundary);
         return PlainBoundary.Replace(withColourBoundaries, ReplacePlainBoundary);
-#else
-        if (text.IndexOf('[') < 0)
-        {
-            return text;
-        }
-
-        return ColourBoundary.Replace(text, ReplaceBoundary);
-#endif
     }
 
     private static string ReplaceBoundary(Match match)
@@ -118,7 +108,6 @@ internal static class RichTextCjkSpacing
             + $"{match.Groups["value_open_han_open"].Value}{match.Groups["value_open_han_han"].Value}";
     }
 
-#if DEBUG
     private static string ReplacePlainBoundary(Match match)
     {
         if (match.Groups["han_to_value"].Success)
@@ -129,7 +118,6 @@ internal static class RichTextCjkSpacing
 
         return match.Groups["value_to_han"].Value + ReverseBoundarySpace;
     }
-#endif
 
     private static bool MayContainCjkBoundary(string text)
     {
@@ -176,14 +164,21 @@ internal static class RichTextLabelSetTextCjkSpacingPatch
     }
 }
 
-#if DEBUG
 [HarmonyPatch(typeof(Label), nameof(Label.SetText))]
 internal static class LabelSetTextCjkSpacingPatch
 {
-    private static void Prefix(ref string text) =>
-        text = RichTextCjkSpacing.AddFallbackSpacing(text);
+    private static void Prefix(Label __instance, ref string text)
+    {
+        // A normal Label can use many unrelated fonts. Restrict the plain
+        // spacing workaround to labels whose effective theme font actually
+        // reaches one of our active fallback resources.
+        if (SharedFontThemeManager.UsesFallbackReplacement(
+                __instance.GetThemeFont("font")))
+        {
+            text = RichTextCjkSpacing.AddFallbackSpacing(text);
+        }
+    }
 }
-#endif
 
 [HarmonyPatch(typeof(RichTextLabel), nameof(RichTextLabel.ParseBbcode))]
 internal static class RichTextLabelParseBbcodeCjkSpacingPatch

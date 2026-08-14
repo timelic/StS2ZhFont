@@ -102,6 +102,7 @@ internal static class SharedFontThemeManager
         };
     private static readonly List<FontMutation> Mutations = new();
     private static readonly HashSet<ulong> ActiveCustomFontIds = new();
+    private static readonly HashSet<ulong> ActiveFallbackFontIds = new();
     private static bool installAttempted;
     private static bool installed;
 
@@ -115,6 +116,16 @@ internal static class SharedFontThemeManager
 
     internal static bool UsesCustomReplacement(Font? font)
     {
+        return UsesActiveFont(font, ActiveCustomFontIds);
+    }
+
+    internal static bool UsesFallbackReplacement(Font? font)
+    {
+        return UsesActiveFont(font, ActiveFallbackFontIds);
+    }
+
+    private static bool UsesActiveFont(Font? font, HashSet<ulong> activeFontIds)
+    {
         // Theme resources frequently wrap the shared family font in another
         // FontVariation to adjust spacing or vertical alignment.  Controls see
         // that outer variation, not necessarily the exact resource mutated by
@@ -123,7 +134,7 @@ internal static class SharedFontThemeManager
         for (int depth = 0; font is not null && depth < MaxVariationDepth; depth++)
         {
             ulong fontInstanceId = font.GetInstanceId();
-            if (ActiveCustomFontIds.Contains(fontInstanceId))
+            if (activeFontIds.Contains(fontInstanceId))
             {
                 return true;
             }
@@ -313,6 +324,12 @@ internal static class SharedFontThemeManager
                 ActiveCustomFontIds.Add(mutation.Target.GetInstanceId());
                 ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
                 ActiveCustomFontIds.Add(mutation.Fallback.GetInstanceId());
+                if (mutation.UseFallback)
+                {
+                    ActiveFallbackFontIds.Add(mutation.Target.GetInstanceId());
+                    ActiveFallbackFontIds.Add(mutation.Replacement.GetInstanceId());
+                    ActiveFallbackFontIds.Add(mutation.Fallback.GetInstanceId());
+                }
             }
 
             installed = prepared.Count > 0;
@@ -527,6 +544,7 @@ internal static class SharedFontThemeManager
 
             Mutations.Clear();
             ActiveCustomFontIds.Clear();
+            ActiveFallbackFontIds.Clear();
             installed = false;
             GD.Print("[StS2ZhFont] Restored original theme fonts.");
         }
