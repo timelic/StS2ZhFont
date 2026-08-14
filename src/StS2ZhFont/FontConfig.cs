@@ -96,6 +96,7 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     public override void SetupConfigUI(Control optionContainer)
     {
         GenerateOptionsForAllProperties(optionContainer);
+        AddFontChangeWarning(optionContainer);
         AddCustomFontWarning(optionContainer);
         AddRestoreDefaultsButton(optionContainer);
         SetupFocusNeighbors(optionContainer);
@@ -105,6 +106,28 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     {
         ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredOptions();
         OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
+    }
+
+    private void AddFontChangeWarning(Control optionContainer)
+    {
+        Control title = CreateRawLabelControl(GetLocalizedText("FONT_CHANGE_WARNING.title"), 28);
+        title.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+
+        var body = CreateRawLabelControl(
+            GetLocalizedText("FONT_CHANGE_WARNING.body"),
+            24);
+        body.CustomMinimumSize = new Vector2(324, 96);
+        body.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        body.SizeFlagsVertical = Control.SizeFlags.Fill;
+        body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.FitContent = true;
+        body.VerticalAlignment = VerticalAlignment.Center;
+
+        optionContainer.AddChild(new NConfigOptionRow(
+            ModPrefix,
+            "FontChangeWarning",
+            title,
+            body));
     }
 
     private void AddCustomFontWarning(Control optionContainer)
