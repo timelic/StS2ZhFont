@@ -49,6 +49,11 @@ NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. See
 
 ## 更新说明
 
+`v0.3.0`
+
+- 新增每个字体角色的自定义字体导入，支持 TTF、OTF、WOFF 和 WOFF2；自定义字体保存在本机，不随创意工坊上传。
+- 为自定义字体保留游戏原生中文 fallback，并在设置页提示字体切换可能需要等待或重启游戏。
+
 `v0.2.0`
 
 - 增加 BaseLib 模组配置页，可分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体，并为每一类提供默认字体回退与 MSDF 优化开关。
