@@ -298,6 +298,7 @@ internal static class SharedFontThemeManager
                     fallback,
                     useFallback,
                     useFallback ? CopyFallbacks(variation.Fallbacks) : null,
+                    useFallback ? CopyEffectiveFallbacks(variation) : null,
                     nativeFallback));
             }
 
@@ -306,7 +307,7 @@ internal static class SharedFontThemeManager
                 if (mutation.UseFallback)
                 {
                     mutation.Target.Fallbacks = AddCustomFallback(
-                        mutation.OriginalFallbacks,
+                        mutation.EffectiveOriginalFallbacks,
                         mutation.Fallback,
                         mutation.NativeFallback);
                 }
@@ -592,7 +593,40 @@ internal static class SharedFontThemeManager
         Font Fallback,
         bool UseFallback,
         Godot.Collections.Array<Font>? OriginalFallbacks,
+        Godot.Collections.Array<Font>? EffectiveOriginalFallbacks,
         Font? NativeFallback);
+
+    internal static Godot.Collections.Array<Font> CopyEffectiveFallbacks(Font font)
+    {
+        // Godot uses a FontVariation's own list when it is non-empty. When it
+        // is empty, the effective list comes from its BaseFont. Walk that
+        // chain so installing our fallback does not hide a list declared on
+        // the original base resource.
+        const int MaxVariationDepth = 32;
+        Font? current = font;
+        HashSet<ulong> visited = new();
+        for (int depth = 0; current is not null && depth < MaxVariationDepth; depth++)
+        {
+            if (!visited.Add(current.GetInstanceId()))
+            {
+                break;
+            }
+
+            if (current.Fallbacks.Count > 0)
+            {
+                return CopyFallbacks(current.Fallbacks);
+            }
+
+            if (current is not FontVariation variation)
+            {
+                break;
+            }
+
+            current = variation.BaseFont;
+        }
+
+        return new Godot.Collections.Array<Font>();
+    }
 
     private static Godot.Collections.Array<Font> CopyFallbacks(
         Godot.Collections.Array<Font> fallbacks)

@@ -122,14 +122,11 @@ internal static class SharedThemeFontControlPatch
                 fallbacks.Add(nativeFallback);
             }
 
-            if (baseFont is FontVariation baseVariation)
+            foreach (Font fallback in SharedFontThemeManager.CopyEffectiveFallbacks(baseFont))
             {
-                foreach (Font fallback in baseVariation.Fallbacks)
+                if (!fallbacks.Contains(fallback))
                 {
-                    if (!fallbacks.Contains(fallback))
-                    {
-                        fallbacks.Add(fallback);
-                    }
+                    fallbacks.Add(fallback);
                 }
             }
         }
