@@ -22,8 +22,8 @@
 | 游戏原英文字体 | 中文替换字体 | 说明 |
 | --- | --- | --- |
 | Bitter | `SweiSpringCJKsc-SemiBold-GB2312.woff` | 獅尾四季春 SC SemiBold 的 GB2312 裁剪版 WOFF。 |
-| Kreon Regular | `KreonRegular-ZhenKaiGB-Composite.woff` | 默认以 Kreon Regular 为母版加入霞鹜臻楷中文；设置项也可复用 Bold 的仓耳合成字体。 |
-| Kreon Bold | `KreonBold-TsangerJinKai02W05-Composite.woff` | 以 Kreon Bold 为母版，加入仓耳今楷02 W05中文；相较上一版再下移 30 单位，英文、数字、符号保留 Kreon Bold。按仓耳官网条件可免费分发和使用。 |
+| Kreon Regular | `ZhenKai_GBK-Regular.woff` / `TsangerJinKai02-W05.woff` | Kreon Regular 保持为主字体，选中的中文字体通过 Godot fallback 链补齐汉字；英文、数字和符号继续使用 Kreon。 |
+| Kreon Bold | `TsangerJinKai02-W05.woff` | Kreon Bold 保持为主字体，仓耳今楷中文通过 Godot fallback 链补齐；按仓耳官网条件可免费分发和使用。 |
 | Source Code Pro | 不替换 | 保留游戏原样。 |
 | Spectral | 默认 `CorpSrcWinSong-0.400.woff`；可选 `NanXiChuXiaSong-Shifted.woff` / `ChillJinshuSong-CompactRegular.woff` | 三者均替换游戏 Spectral 对应的中文字体；默认司源赢宋。 |
 
@@ -94,7 +94,7 @@ rsync -a --delete \
 
 ## 生成创意工坊发布包
 
-发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 合成字体暂时保留完整字形和布局表。PCK 还会嵌入四份带启动常用字形缓存的 Godot `FontFile` 资源，以及 BaseLib 设置页需要的 `settings_ui.json`。
+发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 中文字体直接作为 Godot fallback 使用。PCK 还会嵌入带启动常用字形缓存的 Godot `FontFile` 资源，以及 BaseLib 设置页需要的 `settings_ui.json`。
 
 先让 Python 找到 FontTools，并使用本机 .NET SDK：
 

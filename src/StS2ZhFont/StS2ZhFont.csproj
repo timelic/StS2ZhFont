@@ -103,8 +103,8 @@
 
   <ItemGroup>
     <None Include="../../fonts/release/SweiSpringCJKsc-SemiBold-GB2312.woff" Link="SweiSpringCJKsc-SemiBold-GB2312.woff" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../fonts/release/KreonRegular-ZhenKaiGB-Composite.woff" Link="KreonRegular-ZhenKaiGB-Composite.woff" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../fonts/release/KreonBold-TsangerJinKai02W05-Composite.woff" Link="KreonBold-TsangerJinKai02W05-Composite.woff" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fonts/release/ZhenKai_GBK-Regular.woff" Link="ZhenKai_GBK-Regular.woff" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fonts/release/TsangerJinKai02-W05.woff" Link="TsangerJinKai02-W05.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/NanXiChuXiaSong-Shifted.woff" Link="NanXiChuXiaSong-Shifted.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/CorpSrcWinSong-0.400.woff" Link="CorpSrcWinSong-0.400.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/ChillJinshuSong-CompactRegular.woff" Link="ChillJinshuSong-CompactRegular.woff" CopyToOutputDirectory="PreserveNewest" />
@@ -132,6 +132,8 @@
     <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/CorpSrcWinSong-0.400.fontdata" />
     <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/NanXiChuXiaSong-Shifted.fontdata" />
     <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/ChillJinshuSong-CompactRegular.fontdata" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/ZhenKai_GBK-Regular.fontdata" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/TsangerJinKai02-W05.fontdata" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">

@@ -25,6 +25,8 @@ FONT_OUTPUT = ROOT / "src" / "StS2ZhFont" / "StS2ZhFont" / "fonts" / "prebaked"
 
 RELEASE_FONT_SPECS = (
     ("release/SweiSpringCJKsc-SemiBold-GB2312.woff", "SweiSpringCJKsc-SemiBold-GB2312.fontdata"),
+    ("release/ZhenKai_GBK-Regular.woff", "ZhenKai_GBK-Regular.fontdata"),
+    ("release/TsangerJinKai02-W05.woff", "TsangerJinKai02-W05.fontdata"),
     ("release/CorpSrcWinSong-0.400.woff", "CorpSrcWinSong-0.400.fontdata"),
     ("release/NanXiChuXiaSong-Shifted.woff", "NanXiChuXiaSong-Shifted.fontdata"),
     ("release/ChillJinshuSong-CompactRegular.woff", "ChillJinshuSong-CompactRegular.fontdata"),

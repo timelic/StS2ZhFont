@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Build the Steam Workshop-ready StS2ZhFont package.
 
-The Bitter font and all Spectral title-font choices are subset to the GB2312
-repertoire before being converted to WOFF. The Kreon composite fonts remain
-unchanged for now because they are still used by the current Release fallback
-implementation. The .NET build also embeds startup MSDF glyph caches into the
-mod PCK. The small PCK carries the BaseLib settings tables and these caches.
+The runtime fonts are subset to the GB2312 repertoire where appropriate and
+converted to WOFF. Kreon remains the primary face while the selected CJK face
+is supplied through Godot's native fallback chain, so no composite font is
+needed in the Release package. The .NET build also embeds startup MSDF glyph
+caches into the mod PCK.
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ BUILD_OUTPUT = ROOT / "src" / "StS2ZhFont" / "bin" / "Release" / "net9.0"
 
 FONTS = {
     ROOT / "fonts" / "generated" / "SweiSpringCJKsc-SemiBold-GB2312.ttf": "SweiSpringCJKsc-SemiBold-GB2312.woff",
-    ROOT / "fonts" / "generated" / "KreonRegular-ZhenKaiGB-Composite.ttf": "KreonRegular-ZhenKaiGB-Composite.woff",
-    ROOT / "fonts" / "generated" / "KreonBold-TsangerJinKai02W05-Composite.ttf": "KreonBold-TsangerJinKai02W05-Composite.woff",
+    ROOT / "fonts" / "ZhenKai_GBK-Regular.ttf": "ZhenKai_GBK-Regular.woff",
+    ROOT / "fonts" / "TsangerJinKai02-W05.ttf": "TsangerJinKai02-W05.woff",
     ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted-GB2312.ttf": "NanXiChuXiaSong-Shifted.woff",
     ROOT / "fonts" / "generated" / "CorpSrcWinSong-0.400-GB2312.ttf": "CorpSrcWinSong-0.400.woff",
     ROOT / "fonts" / "generated" / "ChillJinshuSong_CompactRegular-GB2312.otf": "ChillJinshuSong-CompactRegular.woff",
@@ -51,8 +51,8 @@ PACKAGE_FILES = (
     "metadata.json",
     "StS2ZhFont.pck",
     "SweiSpringCJKsc-SemiBold-GB2312.woff",
-    "KreonRegular-ZhenKaiGB-Composite.woff",
-    "KreonBold-TsangerJinKai02W05-Composite.woff",
+    "ZhenKai_GBK-Regular.woff",
+    "TsangerJinKai02-W05.woff",
     "NanXiChuXiaSong-Shifted.woff",
     "CorpSrcWinSong-0.400.woff",
     "ChillJinshuSong-CompactRegular.woff",
@@ -162,8 +162,8 @@ def stage_release_package() -> None:
         "metadata.json": BUILD_OUTPUT / "metadata.json",
         "StS2ZhFont.pck": BUILD_OUTPUT / "StS2ZhFont.pck",
         "SweiSpringCJKsc-SemiBold-GB2312.woff": BUILD_OUTPUT / "SweiSpringCJKsc-SemiBold-GB2312.woff",
-        "KreonRegular-ZhenKaiGB-Composite.woff": BUILD_OUTPUT / "KreonRegular-ZhenKaiGB-Composite.woff",
-        "KreonBold-TsangerJinKai02W05-Composite.woff": BUILD_OUTPUT / "KreonBold-TsangerJinKai02W05-Composite.woff",
+        "ZhenKai_GBK-Regular.woff": BUILD_OUTPUT / "ZhenKai_GBK-Regular.woff",
+        "TsangerJinKai02-W05.woff": BUILD_OUTPUT / "TsangerJinKai02-W05.woff",
         "NanXiChuXiaSong-Shifted.woff": BUILD_OUTPUT / "NanXiChuXiaSong-Shifted.woff",
         "CorpSrcWinSong-0.400.woff": BUILD_OUTPUT / "CorpSrcWinSong-0.400.woff",
         "ChillJinshuSong-CompactRegular.woff": BUILD_OUTPUT / "ChillJinshuSong-CompactRegular.woff",

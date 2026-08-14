@@ -95,6 +95,10 @@ internal static class SharedFontThemeManager
             ["TsangerJinKai02-W05.ttf"] =
                 $"res://{ModResourcePrefix}/fonts/prebaked/TsangerJinKai02-W05.fontdata",
 #endif
+            ["ZhenKai_GBK-Regular.woff"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/ZhenKai_GBK-Regular.fontdata",
+            ["TsangerJinKai02-W05.woff"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/TsangerJinKai02-W05.fontdata",
         };
     private static readonly List<FontMutation> Mutations = new();
     private static readonly HashSet<ulong> ActiveCustomFontIds = new();
@@ -159,17 +163,15 @@ internal static class SharedFontThemeManager
         KreonRegularFontChoice.ZhenKai => "ZhenKai_GBK-Regular.ttf",
         KreonRegularFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
 #else
-        KreonRegularFontChoice.ZhenKai => "KreonRegular-ZhenKaiGB-Composite.woff",
-        // Reuse the Bold composite for the optional Regular-font choice so
-        // the game only loads two composite files in total.
-        KreonRegularFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+        KreonRegularFontChoice.ZhenKai => "ZhenKai_GBK-Regular.woff",
+        KreonRegularFontChoice.TsangerJinKai => "TsangerJinKai02-W05.woff",
 #endif
         KreonRegularFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonRegularCustomFont),
 #if DEBUG
         _ => "ZhenKai_GBK-Regular.ttf",
 #else
-        _ => "KreonRegular-ZhenKaiGB-Composite.woff",
+        _ => "ZhenKai_GBK-Regular.woff",
 #endif
     };
 
@@ -179,14 +181,14 @@ internal static class SharedFontThemeManager
 #if DEBUG
         KreonBoldFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
 #else
-        KreonBoldFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+        KreonBoldFontChoice.TsangerJinKai => "TsangerJinKai02-W05.woff",
 #endif
         KreonBoldFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonBoldCustomFont),
 #if DEBUG
         _ => "TsangerJinKai02-W05.ttf",
 #else
-        _ => "KreonBold-TsangerJinKai02W05-Composite.woff",
+        _ => "TsangerJinKai02-W05.woff",
 #endif
     };
 
@@ -467,14 +469,9 @@ internal static class SharedFontThemeManager
             return true;
         }
 
-#if DEBUG
-        // The DEV build intentionally exercises Godot's native fallback path
-        // for the two Kreon families. Release keeps the shipped composite
-        // fonts until the visual A/B check is complete.
+        // Keep Kreon as the primary face and provide the selected CJK face
+        // through Godot's native fallback chain in both configurations.
         return choiceGroup is FontChoiceGroup.KreonRegular or FontChoiceGroup.KreonBold;
-#else
-        return false;
-#endif
     }
 
     private static Font CreateFallbackFont(
