@@ -2,6 +2,7 @@ using BaseLib.Config;
 using BaseLib.Config.UI;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.addons.mega_text;
 
 namespace StS2ZhFont;
 
@@ -78,6 +79,9 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     public static bool EnableMsdfOptimization { get; set; } = true;
 
     [ConfigHideInUI]
+    public static bool EnableFontSpacingOptimization { get; set; } = true;
+
+    [ConfigHideInUI]
     public static string SpectralCustomFont { get; set; } = string.Empty;
 
     [ConfigHideInUI]
@@ -89,13 +93,14 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     [ConfigHideInUI]
     public static string BitterCustomFont { get; set; } = string.Empty;
 
-    private NConfigOptionRow? customFontWarningRow;
+    private Control? customFontWarningControl;
     private EventHandler? customFontWarningChangedHandler;
     private Action? customFontWarningReloadedHandler;
 
     public override void SetupConfigUI(Control optionContainer)
     {
         GenerateOptionsForAllProperties(optionContainer);
+        AddFontSpacingOption(optionContainer);
         AddFontChangeWarning(optionContainer);
         AddCustomFontWarning(optionContainer);
         AddRestoreDefaultsButton(optionContainer);
@@ -108,51 +113,41 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
         OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
     }
 
-    private void AddFontChangeWarning(Control optionContainer)
+    private void AddFontSpacingOption(Control optionContainer)
     {
-        Control title = CreateRawLabelControl(GetLocalizedText("FONT_CHANGE_WARNING.title"), 28);
+        var property = typeof(StS2ZhFontConfig).GetProperty(
+            nameof(EnableFontSpacingOptimization))
+            ?? throw new InvalidOperationException(
+                $"Could not find {nameof(EnableFontSpacingOptimization)}.");
+        NConfigTickbox tickbox = CreateRawTickboxControl(property);
+        Control title = CreateRawLabelControl(
+            GetLocalizedText("ENABLE_FONT_SPACING_OPTIMIZATION.title"),
+            28);
         title.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-
-        var body = CreateRawLabelControl(
-            GetLocalizedText("FONT_CHANGE_WARNING.body"),
-            24);
-        body.CustomMinimumSize = new Vector2(324, 96);
-        body.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-        body.SizeFlagsVertical = Control.SizeFlags.Fill;
-        body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.FitContent = true;
-        body.VerticalAlignment = VerticalAlignment.Center;
 
         optionContainer.AddChild(new NConfigOptionRow(
             ModPrefix,
-            "FontChangeWarning",
+            nameof(EnableFontSpacingOptimization),
             title,
-            body));
+            tickbox));
+    }
+
+    private void AddFontChangeWarning(Control optionContainer)
+    {
+        optionContainer.AddChild(CreateFullWidthWarning(
+            "FONT_CHANGE_WARNING",
+            "FontChangeWarning",
+            includeTitle: false));
     }
 
     private void AddCustomFontWarning(Control optionContainer)
     {
         RemoveCustomFontWarningHandlers();
 
-        Control title = CreateRawLabelControl(GetLocalizedText("CUSTOM_FONT_LAYOUT_WARNING.title"), 28);
-        title.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-
-        var body = CreateRawLabelControl(
-            GetLocalizedText("CUSTOM_FONT_LAYOUT_WARNING.body"),
-            24);
-        body.CustomMinimumSize = new Vector2(324, 96);
-        body.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-        body.SizeFlagsVertical = Control.SizeFlags.Fill;
-        body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.FitContent = true;
-        body.VerticalAlignment = VerticalAlignment.Center;
-
-        customFontWarningRow = new NConfigOptionRow(
-            ModPrefix,
-            "CustomFontLayoutWarning",
-            title,
-            body);
-        optionContainer.AddChild(customFontWarningRow);
+        customFontWarningControl = CreateFullWidthWarning(
+            "CUSTOM_FONT_LAYOUT_WARNING",
+            "CustomFontLayoutWarning");
+        optionContainer.AddChild(customFontWarningControl);
 
         customFontWarningChangedHandler = (_, _) => UpdateCustomFontWarningVisibility();
         customFontWarningReloadedHandler = UpdateCustomFontWarningVisibility;
@@ -176,8 +171,29 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
     private void UpdateCustomFontWarningVisibility()
     {
-        if (customFontWarningRow is not null)
-            customFontWarningRow.Visible = HasAnyCustomFontSelected;
+        if (customFontWarningControl is not null)
+            customFontWarningControl.Visible = HasAnyCustomFontSelected;
+    }
+
+    private Control CreateFullWidthWarning(
+        string localizationKey,
+        string nodeName,
+        bool includeTitle = true)
+    {
+        string title = GetLocalizedText($"{localizationKey}.title");
+        string body = GetLocalizedText($"{localizationKey}.body");
+        MegaRichTextLabel label = CreateRawLabelControl(
+            includeTitle ? $"[b]{title}[/b]  {body}" : body,
+            24);
+        label.Name = nodeName;
+        label.CustomMinimumSize = new Vector2(0, 72);
+        label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        label.FitContent = true;
+        label.HorizontalAlignment = HorizontalAlignment.Left;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        return label;
     }
 
     private static bool HasAnyCustomFontSelected =>

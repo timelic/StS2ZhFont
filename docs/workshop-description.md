@@ -17,7 +17,7 @@
 - 仅影响简体中文（`zhs`）与字体渲染，不修改文本、数值或玩法。
 - 按原英文字体风格分别匹配中文字体，而不是全局粗暴替换。
 - 支持语言切换，并在切换离开简中时恢复游戏原始字体。
-- 依赖 BaseLib；可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体，也可以为每一类导入自定义字体、暂时恢复游戏默认字体，并开关 MSDF 字体显示优化。选择自定义字体时，设置页会提示字体基线、行高和宽度差异可能造成的排版变化。`affects_gameplay` 为 `false`。
+- 依赖 BaseLib；可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体，也可以为每一类导入自定义字体、暂时恢复游戏默认字体，并开关 MSDF 字体显示优化和中西文边界窄空格优化。选择自定义字体时，设置页会提示字体基线、行高和宽度差异可能造成的排版变化。`affects_gameplay` 为 `false`。
 
 ### 兼容性与说明
 
@@ -39,7 +39,7 @@ MSDF rendering for sharper high-resolution text.
 
 - Visual-only: no gameplay or text changes.
 - Only affects Simplified Chinese (`zhs`).
-- Requires BaseLib for the in-game font settings: independent title, interface/number, and body-italic font choices, per-family custom font import and default-font fallback, and the MSDF rendering toggle.
+- Requires BaseLib for the in-game font settings: independent title, interface/number, and body-italic font choices, per-family custom font import and default-font fallback, plus MSDF rendering and font-spacing toggles.
 - Custom fonts are copied to the local user-data directory and are not included in the Workshop upload. Different font metrics may affect baselines, line wrapping, or clipping.
 - Do not enable alongside another Chinese font replacement Mod.
 

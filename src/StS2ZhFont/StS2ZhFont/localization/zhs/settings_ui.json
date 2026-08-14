@@ -28,8 +28,9 @@
   "STS2ZHFONT-SELECT_FONT_DIALOG.title": "选择字体文件",
   "STS2ZHFONT-SELECT_FONT_DIALOG.filter": "字体文件",
   "STS2ZHFONT-FONT_CHANGE_WARNING.title": "应用提示",
-  "STS2ZHFONT-FONT_CHANGE_WARNING.body": "切换原始字体、自定义字体可能需要等待一段时间，也可能需要重启游戏。",
+  "STS2ZHFONT-FONT_CHANGE_WARNING.body": "注意：切换原始字体、自定义字体可能需要等待一段时间，也可能需要重启游戏。",
   "STS2ZHFONT-CUSTOM_FONT_LAYOUT_WARNING.title": "排版提示",
   "STS2ZHFONT-CUSTOM_FONT_LAYOUT_WARNING.body": "注意：不同字体的基线、行高和宽度差异很大，可能出现标题偏上、文字换行或边缘裁切。",
-  "STS2ZHFONT-ENABLE_MSDF_OPTIMIZATION.title": "开启 MSDF 字体显示优化"
+  "STS2ZHFONT-ENABLE_MSDF_OPTIMIZATION.title": "开启 MSDF 字体显示优化",
+  "STS2ZHFONT-ENABLE_FONT_SPACING_OPTIMIZATION.title": "优化字体字间距"
 }

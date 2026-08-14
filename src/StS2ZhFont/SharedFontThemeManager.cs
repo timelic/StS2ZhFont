@@ -23,15 +23,14 @@ internal static class SharedFontThemeManager
 #else
     private const string ModResourcePrefix = "StS2ZhFont";
 #endif
-#if DEBUG
-    // These values deliberately affect only the fallback A/B build. Godot
-    // applies FontVariation spacing in pixels, so keep the first trial subtle
-    // enough for the game's small UI labels as well as its large titles.
-    private const int DevFallbackSpacingTop = 2;
-    private const int DevFallbackSpacingBottom = 3;
-    private const float DevZhenKaiBaselineOffset = -0.025f;
-    private const float DevTsangerBaselineOffset = 0.025f;
-#endif
+
+    // Keep the tested DEV fallback metrics in Release as well. Godot applies
+    // FontVariation spacing in pixels, so these values remain subtle enough
+    // for small UI labels while correcting the large title metrics.
+    private const int FallbackSpacingTop = 2;
+    private const int FallbackSpacingBottom = 3;
+    private const float ZhenKaiBaselineOffset = -0.025f;
+    private const float TsangerBaselineOffset = 0.025f;
 
     private static readonly ReplacementSpec[] ReplacementSpecs =
     [
@@ -89,21 +88,17 @@ internal static class SharedFontThemeManager
                 $"res://{ModResourcePrefix}/fonts/prebaked/NanXiChuXiaSong-Shifted.fontdata",
             ["ChillJinshuSong-CompactRegular.woff"] =
                 $"res://{ModResourcePrefix}/fonts/prebaked/ChillJinshuSong-CompactRegular.fontdata",
-#if DEBUG
             ["ZhenKai_GBK-Regular.ttf"] =
                 $"res://{ModResourcePrefix}/fonts/prebaked/ZhenKai_GBK-Regular.fontdata",
             ["TsangerJinKai02-W05.ttf"] =
-                $"res://{ModResourcePrefix}/fonts/prebaked/TsangerJinKai02-W05.fontdata",
-#endif
-            ["ZhenKai_GBK-Regular.woff"] =
-                $"res://{ModResourcePrefix}/fonts/prebaked/ZhenKai_GBK-Regular.fontdata",
-            ["TsangerJinKai02-W05.woff"] =
                 $"res://{ModResourcePrefix}/fonts/prebaked/TsangerJinKai02-W05.fontdata",
         };
     private static readonly List<FontMutation> Mutations = new();
     private static readonly HashSet<ulong> ActiveCustomFontIds = new();
     private static readonly HashSet<ulong> ActiveFallbackFontIds = new();
     private static readonly Dictionary<FontChoiceGroup, string?> AppliedSelections = new();
+    private static bool hasAppliedFontSpacingOptimization;
+    private static bool appliedFontSpacingOptimization;
     private static bool installAttempted;
     private static bool installed;
 
@@ -171,37 +166,20 @@ internal static class SharedFontThemeManager
     private static string? SelectedKreonRegularReplacementFilename => StS2ZhFontConfig.KreonRegularFont switch
     {
         KreonRegularFontChoice.GameDefault => null,
-#if DEBUG
         KreonRegularFontChoice.ZhenKai => "ZhenKai_GBK-Regular.ttf",
         KreonRegularFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
-#else
-        KreonRegularFontChoice.ZhenKai => "ZhenKai_GBK-Regular.woff",
-        KreonRegularFontChoice.TsangerJinKai => "TsangerJinKai02-W05.woff",
-#endif
         KreonRegularFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonRegularCustomFont),
-#if DEBUG
         _ => "ZhenKai_GBK-Regular.ttf",
-#else
-        _ => "ZhenKai_GBK-Regular.woff",
-#endif
     };
 
     private static string? SelectedKreonBoldReplacementFilename => StS2ZhFontConfig.KreonBoldFont switch
     {
         KreonBoldFontChoice.GameDefault => null,
-#if DEBUG
         KreonBoldFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
-#else
-        KreonBoldFontChoice.TsangerJinKai => "TsangerJinKai02-W05.woff",
-#endif
         KreonBoldFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonBoldCustomFont),
-#if DEBUG
         _ => "TsangerJinKai02-W05.ttf",
-#else
-        _ => "TsangerJinKai02-W05.woff",
-#endif
     };
 
     private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
@@ -215,6 +193,12 @@ internal static class SharedFontThemeManager
 
     internal static void SynchronizeLanguage(string language)
     {
+        if (!hasAppliedFontSpacingOptimization)
+        {
+            appliedFontSpacingOptimization = StS2ZhFontConfig.EnableFontSpacingOptimization;
+            hasAppliedFontSpacingOptimization = true;
+        }
+
         if (string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
         {
             InstallForChinese();
@@ -278,11 +262,20 @@ internal static class SharedFontThemeManager
             CaptureAppliedSelections();
 
             installed = prepared.Count > 0;
-            installAttempted = installed;
+            // A successful no-op install is still an attempted install. This
+            // prevents the locale hook from retrying on every control when all
+            // font families are set to GameDefault.
+            installAttempted = true;
 #if DEBUG
-            GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts (DEV fallback spacing A/B).");
+            if (installed)
+            {
+                GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts (DEV fallback metrics).");
+            }
 #else
-            GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts.");
+            if (installed)
+            {
+                GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts.");
+            }
 #endif
         }
         catch (Exception exception)
@@ -295,25 +288,36 @@ internal static class SharedFontThemeManager
             // Prepare all targets before changing any of them.  If one resource
             // is renamed by a game update, the game can safely keep its native
             // locale substitution instead of receiving a partial installation.
+            installAttempted = true;
+            AppliedSelections.Clear();
             GD.PrintErr($"[StS2ZhFont] Shared Chinese font install skipped: {exception.Message}");
         }
     }
 
     internal static void RefreshConfiguredOptions()
     {
+        bool spacingChanged = UpdateFontSpacingOptimizationState();
         RefreshLoadedFontRendering();
         string language = LocManager.Instance?.Language ?? string.Empty;
         if (!string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
         {
             RestoreOriginals();
+            RefreshSpacingIfNeeded(spacingChanged);
             return;
         }
 
         Dictionary<FontChoiceGroup, string?> selections = CaptureSelectedFilenames();
+        bool selectionsChanged = !SelectionsEqual(selections, AppliedSelections);
         if (!installed)
         {
+            if (selectionsChanged)
+            {
+                installAttempted = false;
+            }
+
             SynchronizeLanguage(language);
             RefreshLocaleFontOverrides();
+            RefreshSpacingIfNeeded(spacingChanged || selectionsChanged);
             return;
         }
 
@@ -321,16 +325,12 @@ internal static class SharedFontThemeManager
         {
             // The only remaining setting is MSDF. FontFile setters already
             // invalidate their RIDs, so do not tear down the shared theme.
+            RefreshSpacingIfNeeded(spacingChanged);
             return;
         }
 
         bool refreshLocale = RequiresLocaleFontRefresh(selections);
         RefreshInstalledFonts(selections);
-        AppliedSelections.Clear();
-        foreach ((FontChoiceGroup group, string? filename) in selections)
-        {
-            AppliedSelections[group] = filename;
-        }
 
         // Shared theme setters update inherited controls themselves. A full
         // locale traversal is only needed when a family enters/leaves a
@@ -338,6 +338,26 @@ internal static class SharedFontThemeManager
         if (refreshLocale)
         {
             RefreshLocaleFontOverrides();
+        }
+
+        RefreshSpacingIfNeeded(spacingChanged || selectionsChanged);
+    }
+
+    private static bool UpdateFontSpacingOptimizationState()
+    {
+        bool current = StS2ZhFontConfig.EnableFontSpacingOptimization;
+        bool changed = hasAppliedFontSpacingOptimization
+            && appliedFontSpacingOptimization != current;
+        appliedFontSpacingOptimization = current;
+        hasAppliedFontSpacingOptimization = true;
+        return changed;
+    }
+
+    private static void RefreshSpacingIfNeeded(bool needed)
+    {
+        if (needed)
+        {
+            RichTextCjkSpacing.RefreshAllLabels();
         }
     }
 
@@ -422,11 +442,15 @@ internal static class SharedFontThemeManager
             if (current is not null)
             {
                 RestoreMutation(current);
-                Mutations.Remove(current);
             }
 
             if (desiredFilename is null)
             {
+                if (current is not null)
+                {
+                    Mutations.Remove(current);
+                }
+
                 continue;
             }
 
@@ -439,6 +463,11 @@ internal static class SharedFontThemeManager
                         $"[StS2ZhFont] {spec.ThemeResourcePath} did not load as FontVariation.");
                 }
 
+                if (current is not null)
+                {
+                    ApplyMutation(current);
+                }
+
                 continue;
             }
 
@@ -448,11 +477,28 @@ internal static class SharedFontThemeManager
                 if (next is not null)
                 {
                     ApplyMutation(next);
+                    if (current is not null)
+                    {
+                        Mutations.Remove(current);
+                    }
+
                     Mutations.Add(next);
+                }
+                else if (current is not null)
+                {
+                    // A failed custom-font load must leave the previous
+                    // working mutation active so the next config refresh can
+                    // retry without showing a partially reverted family.
+                    ApplyMutation(current);
                 }
             }
             catch (Exception exception)
             {
+                if (current is not null)
+                {
+                    ApplyMutation(current);
+                }
+
                 GD.PrintErr(
                     $"[StS2ZhFont] Could not refresh {spec.ChoiceGroup}: "
                     + exception.Message);
@@ -462,11 +508,29 @@ internal static class SharedFontThemeManager
         RebuildActiveFontIds();
         installed = Mutations.Count > 0;
         installAttempted = installed;
+        foreach (FontChoiceGroup group in Enum.GetValues<FontChoiceGroup>())
+        {
+            string? desired = selections[group];
+            if (desired is null
+                || Mutations.Any(
+                    mutation => mutation.Spec.ChoiceGroup == group
+                        && !mutation.Spec.Optional
+                        && string.Equals(
+                            mutation.ReplacementFilename,
+                            desired,
+                            StringComparison.OrdinalIgnoreCase)))
+            {
+                AppliedSelections[group] = desired;
+            }
+        }
+
         if (selections[FontChoiceGroup.Spectral]
             != AppliedSelections.GetValueOrDefault(FontChoiceGroup.Spectral))
         {
             SharedThemeFontControlPatch.ResetCachedTitleFont();
         }
+
+        ReleaseUnusedCustomFontCache();
     }
 
     private static FontMutation? PrepareMutation(
@@ -533,6 +597,8 @@ internal static class SharedFontThemeManager
         {
             mutation.Target.BaseFont = mutation.Replacement;
         }
+
+        mutation.Target.EmitChanged();
     }
 
     private static void RebuildActiveFontIds()
@@ -691,7 +757,6 @@ internal static class SharedFontThemeManager
         FontFile replacement,
         bool useFallback)
     {
-#if DEBUG
         if (useFallback
             && !CustomFontStorage.IsCustomSourceKey(replacementFilename)
             && choiceGroup is FontChoiceGroup.KreonRegular or FontChoiceGroup.KreonBold)
@@ -700,17 +765,16 @@ internal static class SharedFontThemeManager
                 replacementFilename,
                 "ZhenKai_GBK-Regular.ttf",
                 StringComparison.OrdinalIgnoreCase)
-                ? DevZhenKaiBaselineOffset
-                : DevTsangerBaselineOffset;
+                ? ZhenKaiBaselineOffset
+                : TsangerBaselineOffset;
             return new FontVariation
             {
                 BaseFont = replacement,
                 BaselineOffset = baselineOffset,
-                SpacingTop = DevFallbackSpacingTop,
-                SpacingBottom = DevFallbackSpacingBottom,
+                SpacingTop = FallbackSpacingTop,
+                SpacingBottom = FallbackSpacingBottom,
             };
         }
-#endif
 
         return replacement;
     }
@@ -755,6 +819,16 @@ internal static class SharedFontThemeManager
             if (filename is not null && CustomFontStorage.IsCustomSourceKey(filename))
             {
                 selectedCustomKeys.Add(filename);
+            }
+        }
+
+        // A failed refresh can intentionally keep the previous mutation
+        // active. Never evict a custom font that is still referenced by one.
+        foreach (FontMutation mutation in Mutations)
+        {
+            if (CustomFontStorage.IsCustomSourceKey(mutation.ReplacementFilename))
+            {
+                selectedCustomKeys.Add(mutation.ReplacementFilename);
             }
         }
 
@@ -880,6 +954,8 @@ internal static class SharedFontThemeManager
         {
             mutation.Target.BaseFont = mutation.Original;
         }
+
+        mutation.Target.EmitChanged();
     }
 }
 

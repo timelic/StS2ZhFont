@@ -17,13 +17,12 @@ func _init() -> void:
 	var mod_id := "StS2ZhFontDev" if pck_path.contains("StS2ZhFontDev") else "StS2ZhFont"
 	var names := [
 		"SweiSpringCJKsc-SemiBold-GB2312",
+		"ZhenKai_GBK-Regular",
+		"TsangerJinKai02-W05",
 		"CorpSrcWinSong-0.400",
 		"NanXiChuXiaSong-Shifted",
 		"ChillJinshuSong-CompactRegular",
 	]
-	if mod_id == "StS2ZhFontDev":
-		names.append("ZhenKai_GBK-Regular")
-		names.append("TsangerJinKai02-W05")
 
 	for name in names:
 		var path := "res://%s/fonts/prebaked/%s.fontdata" % [mod_id, name]

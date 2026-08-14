@@ -6,7 +6,7 @@
 
 选择“自定义字体”后，可以从本机选择 TTF、OTF、WOFF 或 WOFF2 文件。Mod 会先验证字体，再将副本保存到游戏用户数据目录中的 `mod_data/StS2ZhFont/fonts/`，配置只记录副本文件名，因此原字体移动或改名不会影响已导入的字体。自定义字体作为中文回退字体使用，尽量保留游戏原有的英文字体；字体文件不会被打包或上传到创意工坊。
 
-此外，Mod 默认会对替换字体启用 Godot MSDF 渲染，使高分辨率下的中文更清晰。设置页还可以暂时恢复游戏默认字体，或关闭 MSDF 字体显示优化；离开简中时会恢复游戏原始字体资源。
+此外，Mod 默认会对替换字体启用 Godot MSDF 渲染，使高分辨率下的中文更清晰，并在中西文边界插入窄空格改善字间距。设置页还可以暂时恢复游戏默认字体，关闭 MSDF 字体显示优化或关闭字间距优化；离开简中时会恢复游戏原始字体资源。
 
 ## 设置项
 
@@ -16,14 +16,15 @@
 - `正文斜体字体`：在獅尾四季春、用户自定义字体和游戏默认字体之间选择 Bitter 中文字体。
 - 选择自定义字体后，对应设置项会显示“选择字体文件”按钮；至少选择一个自定义字体时，设置页会显示排版风险提示：不同字体的基线、行高和宽度差异很大，可能出现标题偏上、文字换行或边缘裁切。
 - `开启 MSDF 字体显示优化`：默认开启，为替换字体启用 Godot MSDF 高分辨率渲染。
+- `优化字体字间距`：默认开启，在中文与字母/数字边界插入窄空格，弥补字体 fallback 跨字体排版时的间距损失。
 
 ## 当前字体映射
 
 | 游戏原英文字体 | 中文替换字体 | 说明 |
 | --- | --- | --- |
 | Bitter | `SweiSpringCJKsc-SemiBold-GB2312.woff` | 獅尾四季春 SC SemiBold 的 GB2312 裁剪版 WOFF。 |
-| Kreon Regular | `ZhenKai_GBK-Regular.woff` / `TsangerJinKai02-W05.woff` | Kreon Regular 保持为主字体，选中的中文字体通过 Godot fallback 链补齐汉字；英文、数字和符号继续使用 Kreon。 |
-| Kreon Bold | `TsangerJinKai02-W05.woff` | Kreon Bold 保持为主字体，仓耳今楷中文通过 Godot fallback 链补齐；按仓耳官网条件可免费分发和使用。 |
+| Kreon Regular | `ZhenKai_GBK-Regular.ttf` / `TsangerJinKai02-W05.ttf` | Kreon Regular 保持为主字体，选中的中文字体通过 Godot fallback 链补齐汉字；英文、数字和符号继续使用 Kreon。DEV 与 Release 都加载相同的 TTF。 |
+| Kreon Bold | `TsangerJinKai02-W05.ttf` | Kreon Bold 保持为主字体，仓耳今楷中文通过 Godot fallback 链补齐；按仓耳官网条件可免费分发和使用。 |
 | Source Code Pro | 不替换 | 保留游戏原样。 |
 | Spectral | 默认 `CorpSrcWinSong-0.400.woff`；可选 `NanXiChuXiaSong-Shifted.woff` / `ChillJinshuSong-CompactRegular.woff` | 三者均替换游戏 Spectral 对应的中文字体；默认司源赢宋。 |
 
@@ -33,7 +34,7 @@
 src/StS2ZhFont/                 C# Mod 源码
 fonts/                          原始候选字体
 fonts/generated/                可部署的裁剪或位置校正字体
-fonts/release/                  构建时生成并随 Mod 发布的 WOFF 字体
+fonts/release/                  构建时生成并随 Mod 发布的四份 WOFF 字体
 extracted/game-fonts/           从本机游戏提取的英文与中文原字体
 tools/                          字体提取、转换、裁剪和 MSDF 预烘焙脚本
 reference/                      参考 Mod 源码
@@ -74,7 +75,7 @@ Debug 构建会自动生成开发版元数据和 `StS2ZhFontDev.pck`：
 - ID：`StS2ZhFontDev`
 - 显示名：`[DEV] 铁画银钩 | 细致地优化中文字体`
 - 版本：`v0.2.0-dev`
-- DEV PCK 会额外嵌入 `ZhenKai_GBK-Regular.ttf` 与 `TsangerJinKai02-W05.ttf` 的启动字形缓存；正式版只嵌入发布字体缓存。
+- DEV 与 Release PCK 都嵌入同一套六份启动字形缓存；霞鹜臻楷和仓耳今楷均从相同的 TTF 生成。
 
 构建成功后，必须把产物同步到游戏目录再启动游戏测试。直接在仓库根目录执行：
 
@@ -94,7 +95,7 @@ rsync -a --delete \
 
 ## 生成创意工坊发布包
 
-发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 中文字体直接作为 Godot fallback 使用。PCK 还会嵌入带启动常用字形缓存的 Godot `FontFile` 资源，以及 BaseLib 设置页需要的 `settings_ui.json`。
+发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；除两份运行时 Kreon TTF 外，字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 中文字体以原始 TTF 直接作为 Godot fallback 使用，DEV 与 Release 一致。PCK 还会嵌入带启动常用字形缓存的 Godot `FontFile` 资源，以及 BaseLib 设置页需要的 `settings_ui.json`。
 
 先让 Python 找到 FontTools，并使用本机 .NET SDK：
 
@@ -109,7 +110,7 @@ env \
 
 > 注意：上例中的 `PYTHONPATH` 是这台机器的临时 FontTools 位置；迁移环境后请改为自己的 FontTools 安装位置。
 
-命令会重新生成 WOFF 字体、以 Release 配置编译 DLL，并清空重建：
+命令会重新生成四份 WOFF 字体、以 Release 配置编译 DLL，并清空重建：
 
 `release/StS2ZhFont/`
 
@@ -118,7 +119,7 @@ env \
 - `StS2ZhFont.dll`
 - `StS2ZhFont.pck`
 - `metadata.json`
-- 六份实际使用的 `.woff` 字体
+- 四份实际使用的 `.woff` 字体，以及 `ZhenKai_GBK-Regular.ttf` 和 `TsangerJinKai02-W05.ttf`
 - `THIRD_PARTY_NOTICES.md`
 - `OFL-1.1.txt`
 - `SHA256SUMS.txt`（用于核对上传内容）
@@ -184,7 +185,7 @@ export PYTHONPATH="/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28
 ### 构建 Kreon 中文 fallback
 
 正式构建不再生成或分发 Kreon + CJK 合成字体。Kreon Regular/Bold 由游戏提供并保持为主字体；
-`build_release.py` 只把霞鹜臻楷和仓耳今楷转换为独立 WOFF，运行时通过 Godot fallback 链补齐中文。
+`build_release.py` 会将霞鹜臻楷和仓耳今楷作为原始 TTF 打包，DEV 和 Release 均通过 Godot fallback 链加载同一份字体。
 这样不会把游戏自带 Kreon 复制进 Mod，也能保留它原有的英文、数字、符号和 fallback 链。
 
 `SweiSpringCJKsc-SemiBold.ttf` 也会先加入同样的 GPOS 间距规则，再裁剪为 GB2312 字符集并转换为发布用 WOFF。
@@ -215,7 +216,7 @@ python3 tools/shift_font_vertical.py \
 
 - `SharedFontThemeManager.cs`：在语言切换通知 UI 之前更新共享 `FontVariation` 资源；Kreon 中文字体与用户字体通过 fallback 链安装，标题和斜体内置字体直接替换对应共享字体。离开简中时恢复原始资源，并按文件路径缓存动态字体。
 - `CustomFontStorage.cs`：通过 Godot 文件选择器导入并验证用户字体，以内容哈希保存到用户数据目录；选择完成后保存配置并刷新当前语言字体。
-- `RichTextCjkSpacingPatch.cs`：仅在简中且确实存在中西文 BBCode 边界时补入窄不可断空格，避免 GPOS 无法跨彩色文本段生效。
+- `RichTextCjkSpacingPatch.cs`：按设置在简中且确实存在中西文边界时补入窄不可断空格，避免 GPOS 无法跨字体或彩色文本段生效。
 - `ActBannerLayoutPatch.cs`：保留少数中文字体基线和布局的场景级修正。
 - `metadata.json`：Mod 元数据。
 

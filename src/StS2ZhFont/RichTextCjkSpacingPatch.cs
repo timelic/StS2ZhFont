@@ -55,6 +55,7 @@ internal static class RichTextCjkSpacing
     internal static string AddFallbackSpacing(string text)
     {
         if (string.IsNullOrEmpty(text)
+            || !StS2ZhFontConfig.EnableFontSpacingOptimization
             || !string.Equals(
                 LocManager.Instance?.Language,
                 SharedFontThemeManager.ChineseLanguageCode,
@@ -67,6 +68,52 @@ internal static class RichTextCjkSpacing
         string withColourBoundaries = ColourBoundary.Replace(text, ReplaceBoundary);
         return PlainBoundary.Replace(withColourBoundaries, ReplacePlainBoundary);
     }
+
+    internal static void RefreshAllLabels()
+    {
+        SceneTree? tree = Engine.GetMainLoop() as SceneTree;
+        if (tree?.Root is not Node root)
+        {
+            return;
+        }
+
+        RefreshNode(root);
+    }
+
+    private static void RefreshNode(Node node)
+    {
+        if (node is MegaRichTextLabel richTextLabel)
+        {
+            string current = richTextLabel.Get("bbcode").AsString();
+            string refreshed = AddFallbackSpacing(RemoveFallbackSpacing(current));
+            if (!string.Equals(current, refreshed, StringComparison.Ordinal))
+            {
+                richTextLabel.SetText(refreshed);
+            }
+        }
+        else if (node is Label label)
+        {
+            string current = label.Text;
+            string clean = RemoveFallbackSpacing(current);
+            string refreshed = SharedFontThemeManager.UsesFallbackReplacement(
+                label.GetThemeFont("font"))
+                ? AddFallbackSpacing(clean)
+                : clean;
+            if (!string.Equals(current, refreshed, StringComparison.Ordinal))
+            {
+                label.SetText(refreshed);
+            }
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            RefreshNode(child);
+        }
+    }
+
+    private static string RemoveFallbackSpacing(string text) =>
+        text.Replace(BoundarySpace.ToString(), string.Empty, StringComparison.Ordinal)
+            .Replace(ReverseBoundarySpace, string.Empty, StringComparison.Ordinal);
 
     private static string ReplaceBoundary(Match match)
     {

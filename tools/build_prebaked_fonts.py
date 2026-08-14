@@ -9,7 +9,6 @@ on the first screen.
 
 from __future__ import annotations
 
-import argparse
 import os
 import shutil
 import subprocess
@@ -23,16 +22,11 @@ STARTUP_CHARS = PRERENDER_PROJECT / "startup_chars.txt"
 FONT_INPUT = ROOT / "fonts"
 FONT_OUTPUT = ROOT / "src" / "StS2ZhFont" / "StS2ZhFont" / "fonts" / "prebaked"
 
-RELEASE_FONT_SPECS = (
+FONT_SPECS = (
     ("release/SweiSpringCJKsc-SemiBold-GB2312.woff", "SweiSpringCJKsc-SemiBold-GB2312.fontdata"),
-    ("release/ZhenKai_GBK-Regular.woff", "ZhenKai_GBK-Regular.fontdata"),
-    ("release/TsangerJinKai02-W05.woff", "TsangerJinKai02-W05.fontdata"),
     ("release/CorpSrcWinSong-0.400.woff", "CorpSrcWinSong-0.400.fontdata"),
     ("release/NanXiChuXiaSong-Shifted.woff", "NanXiChuXiaSong-Shifted.fontdata"),
     ("release/ChillJinshuSong-CompactRegular.woff", "ChillJinshuSong-CompactRegular.fontdata"),
-)
-
-DEBUG_FONT_SPECS = (
     ("ZhenKai_GBK-Regular.ttf", "ZhenKai_GBK-Regular.fontdata"),
     ("TsangerJinKai02-W05.ttf", "TsangerJinKai02-W05.fontdata"),
 )
@@ -60,14 +54,11 @@ def run(command: list[str]) -> None:
     subprocess.run(command, check=True, cwd=ROOT)
 
 
-def build(configuration: str) -> None:
+def build() -> None:
     godot = resolve_godot()
     FONT_OUTPUT.mkdir(parents=True, exist_ok=True)
-    font_specs = list(RELEASE_FONT_SPECS)
-    if configuration.lower() == "debug":
-        font_specs.extend(DEBUG_FONT_SPECS)
 
-    for source_name, destination_name in font_specs:
+    for source_name, destination_name in FONT_SPECS:
         source = FONT_INPUT / source_name
         destination = FONT_OUTPUT / destination_name
         if not source.is_file():
@@ -89,11 +80,4 @@ def build(configuration: str) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--configuration",
-        default=os.environ.get("CONFIGURATION", "Release"),
-        choices=("Debug", "Release"),
-        help="Build configuration; Debug additionally pre-bakes the DEV fallback TTFs.",
-    )
-    build(parser.parse_args().configuration)
+    build()
