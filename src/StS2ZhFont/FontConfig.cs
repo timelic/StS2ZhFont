@@ -78,7 +78,6 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
     public static bool EnableMsdfOptimization { get; set; } = true;
 
-    [ConfigHideInUI]
     public static bool EnableFontSpacingOptimization { get; set; } = true;
 
     [ConfigHideInUI]
@@ -100,7 +99,6 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     public override void SetupConfigUI(Control optionContainer)
     {
         GenerateOptionsForAllProperties(optionContainer);
-        AddFontSpacingOption(optionContainer);
         AddFontChangeWarning(optionContainer);
         AddCustomFontWarning(optionContainer);
         AddRestoreDefaultsButton(optionContainer);
@@ -111,25 +109,6 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     {
         ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredOptions();
         OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
-    }
-
-    private void AddFontSpacingOption(Control optionContainer)
-    {
-        var property = typeof(StS2ZhFontConfig).GetProperty(
-            nameof(EnableFontSpacingOptimization))
-            ?? throw new InvalidOperationException(
-                $"Could not find {nameof(EnableFontSpacingOptimization)}.");
-        NConfigTickbox tickbox = CreateRawTickboxControl(property);
-        Control title = CreateRawLabelControl(
-            GetLocalizedText("ENABLE_FONT_SPACING_OPTIMIZATION.title"),
-            28);
-        title.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-
-        optionContainer.AddChild(new NConfigOptionRow(
-            ModPrefix,
-            nameof(EnableFontSpacingOptimization),
-            title,
-            tickbox));
     }
 
     private void AddFontChangeWarning(Control optionContainer)
