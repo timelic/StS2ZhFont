@@ -17,7 +17,7 @@
 - 仅影响简体中文（`zhs`）与字体渲染，不修改文本、数值或玩法。
 - 按原英文字体风格分别匹配中文字体，而不是全局粗暴替换。
 - 支持语言切换，并在切换离开简中时恢复游戏原始字体。
-- 依赖 BaseLib；可在 BaseLib 的模组配置页选择标题字体、暂时恢复游戏默认字体，以及开关 MSDF 字体显示优化。`affects_gameplay` 为 `false`。
+- 依赖 BaseLib；可在 BaseLib 的模组配置页分别选择标题字体、界面与数字字体、正文斜体字体，也可以对每一类暂时恢复游戏默认字体，并开关 MSDF 字体显示优化。`affects_gameplay` 为 `false`。
 
 ### 兼容性与说明
 
@@ -39,7 +39,7 @@ MSDF rendering for sharper high-resolution text.
 
 - Visual-only: no gameplay or text changes.
 - Only affects Simplified Chinese (`zhs`).
-- Requires BaseLib for the in-game font settings: title font selection, the temporary default-font fallback, and the MSDF rendering toggle.
+- Requires BaseLib for the in-game font settings: independent title, interface/number, and body-italic font choices, per-family default-font fallback, and the MSDF rendering toggle.
 - Do not enable alongside another Chinese font replacement Mod.
 
 Built-in fonts include Source Han Serif, Kreon, LXGW ZhenKai, NanXiChuXiaSong,
@@ -50,7 +50,7 @@ notices and licences.
 
 `v0.2.0`
 
-- 增加 BaseLib 模组配置页，可在司源赢宋、南西初夏宋(更窄)和寒蝉锦书宋(更宽)之间选择标题字体，并提供默认字体回退与 MSDF 优化开关。
+- 增加 BaseLib 模组配置页，可分别选择标题字体、界面与数字字体、正文斜体字体，并为每一类提供默认字体回退与 MSDF 优化开关。
 - 新增两份字体并转换为 WOFF 随 Mod 发布。
 
 `v0.1.6`

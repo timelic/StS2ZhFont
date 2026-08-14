@@ -22,37 +22,35 @@ internal static class SharedFontThemeManager
     [
         new(
             "res://themes/kreon_regular_shared.tres",
-            "KreonBold-ZhenKaiGB-Composite.woff"),
+            FontChoiceGroup.Kreon),
         new(
             "res://themes/kreon_bold_shared.tres",
-            "KreonBold-ZhenKaiGB-Composite.woff"),
+            FontChoiceGroup.Kreon),
         new(
             "res://themes/bitter_medium_italic_glyph_space_one.tres",
-            "SweiSpringSugarCJKsc-SemiBold.woff"),
+            FontChoiceGroup.Bitter),
         new(
             "res://themes/spectral_bold_shared.tres",
-            "NanXiChuXiaSong-Shifted.woff",
-            UsesConfiguredFont: true),
+            FontChoiceGroup.Spectral),
         // Loadout ships a namespaced copy of the same theme resources. These
         // entries are optional so the base game remains fully independent of
         // that mod.
         new(
             "res://Loadout/themes/default/kreon_regular_shared.tres",
-            "KreonBold-ZhenKaiGB-Composite.woff",
+            FontChoiceGroup.Kreon,
             Optional: true),
         new(
             "res://Loadout/themes/default/kreon_bold_shared.tres",
-            "KreonBold-ZhenKaiGB-Composite.woff",
+            FontChoiceGroup.Kreon,
             Optional: true),
         new(
             "res://Loadout/themes/default/bitter_medium_italic_glyph_space_one.tres",
-            "SweiSpringSugarCJKsc-SemiBold.woff",
+            FontChoiceGroup.Bitter,
             Optional: true),
         new(
             "res://Loadout/themes/default/spectral_bold_shared.tres",
-            "NanXiChuXiaSong-Shifted.woff",
-            Optional: true,
-            UsesConfiguredFont: true),
+            FontChoiceGroup.Spectral,
+            Optional: true),
     ];
 
     private static readonly Dictionary<string, FontFile> LoadedFonts =
@@ -66,21 +64,42 @@ internal static class SharedFontThemeManager
     internal static FontFile? GetLoadedReplacement(string filename) =>
         LoadedFonts.TryGetValue(filename, out FontFile? replacement) ? replacement : null;
 
-    internal static string SelectedSpectralReplacementFilename => StS2ZhFontConfig.SpectralFont switch
+    internal static bool IsCustomReplacement(Font? font)
     {
+        if (font is null)
+        {
+            return false;
+        }
+
+        return Mutations.Any(mutation => ReferenceEquals(mutation.Target, font));
+    }
+
+    internal static string? SelectedSpectralReplacementFilename => StS2ZhFontConfig.SpectralFont switch
+    {
+        SpectralFontChoice.GameDefault => null,
         SpectralFontChoice.SiYuanYingSong => "CorpSrcWinSong-0.400.woff",
         SpectralFontChoice.NanXiChuXiaSong => "NanXiChuXiaSong-Shifted.woff",
         SpectralFontChoice.ChillJinShuSong => "ChillJinshuSong-CompactRegular.woff",
         _ => "CorpSrcWinSong-0.400.woff",
     };
 
+    private static string? SelectedKreonReplacementFilename => StS2ZhFontConfig.KreonFont switch
+    {
+        KreonFontChoice.GameDefault => null,
+        KreonFontChoice.ZhenKai => "KreonBold-ZhenKaiGB-Composite.woff",
+        _ => "KreonBold-ZhenKaiGB-Composite.woff",
+    };
+
+    private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
+    {
+        BitterFontChoice.GameDefault => null,
+        BitterFontChoice.SweiSpringSugar => "SweiSpringSugarCJKsc-SemiBold.woff",
+        _ => "SweiSpringSugarCJKsc-SemiBold.woff",
+    };
+
     internal static void SynchronizeLanguage(string language)
     {
-        if (StS2ZhFontConfig.UseEmbeddedEnglishDefaultFont)
-        {
-            RestoreOriginals();
-        }
-        else if (string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
         {
             InstallForChinese();
         }
@@ -120,12 +139,17 @@ internal static class SharedFontThemeManager
                         $"{spec.ThemeResourcePath} did not load as FontVariation.");
                 }
 
-                FontFile replacement = LoadReplacement(ResolveReplacementFilename(spec));
+                string? replacementFilename = ResolveReplacementFilename(spec);
+                if (replacementFilename is null)
+                {
+                    continue;
+                }
+
+                FontFile replacement = LoadReplacement(replacementFilename);
                 prepared.Add(new FontMutation(
                     variation,
                     variation.BaseFont,
-                    replacement,
-                    spec.UsesConfiguredFont));
+                    replacement));
             }
 
             foreach (FontMutation mutation in prepared)
@@ -135,7 +159,7 @@ internal static class SharedFontThemeManager
             }
 
             Mutations.AddRange(prepared);
-            installed = true;
+            installed = prepared.Count > 0;
             GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts.");
         }
         catch (Exception exception)
@@ -156,37 +180,9 @@ internal static class SharedFontThemeManager
     internal static void RefreshConfiguredOptions()
     {
         RefreshLoadedFontRendering();
-        SynchronizeLanguage(LocManager.Instance?.Language ?? string.Empty);
-        RefreshConfiguredSpectralFont();
-    }
-
-    internal static void RefreshConfiguredSpectralFont()
-    {
-        if (!installed || StS2ZhFontConfig.UseEmbeddedEnglishDefaultFont)
-        {
-            return;
-        }
-
-        try
-        {
-            FontFile replacement = LoadReplacement(SelectedSpectralReplacementFilename);
-            foreach (FontMutation mutation in Mutations)
-            {
-                if (!mutation.UsesConfiguredFont || mutation.Target.BaseFont == replacement)
-                {
-                    continue;
-                }
-
-                mutation.Target.BaseFont = replacement;
-                mutation.Target.EmitChanged();
-            }
-
-            GD.Print($"[StS2ZhFont] Switched Spectral replacement to {SelectedSpectralReplacementFilename}.");
-        }
-        catch (Exception exception)
-        {
-            GD.PrintErr($"[StS2ZhFont] Could not switch Spectral replacement: {exception.Message}");
-        }
+        string language = LocManager.Instance?.Language ?? string.Empty;
+        RestoreOriginals();
+        SynchronizeLanguage(language);
     }
 
     private static FontFile LoadReplacement(string filename)
@@ -228,8 +224,13 @@ internal static class SharedFontThemeManager
         }
     }
 
-    private static string ResolveReplacementFilename(ReplacementSpec spec) =>
-        spec.UsesConfiguredFont ? SelectedSpectralReplacementFilename : spec.ReplacementFilename;
+    private static string? ResolveReplacementFilename(ReplacementSpec spec) => spec.ChoiceGroup switch
+    {
+        FontChoiceGroup.Kreon => SelectedKreonReplacementFilename,
+        FontChoiceGroup.Bitter => SelectedBitterReplacementFilename,
+        FontChoiceGroup.Spectral => SelectedSpectralReplacementFilename,
+        _ => null,
+    };
 
     private static void ConfigureMsdf(FontFile fontFile)
     {
@@ -243,35 +244,39 @@ internal static class SharedFontThemeManager
 
     private static void RestoreOriginals()
     {
-        if (!installed)
+        if (installed)
         {
-            return;
+            for (int index = Mutations.Count - 1; index >= 0; index--)
+            {
+                FontMutation mutation = Mutations[index];
+                mutation.Target.BaseFont = mutation.Original;
+                mutation.Target.EmitChanged();
+            }
+
+            Mutations.Clear();
+            installed = false;
+            GD.Print("[StS2ZhFont] Restored original theme fonts.");
         }
 
-        for (int index = Mutations.Count - 1; index >= 0; index--)
-        {
-            FontMutation mutation = Mutations[index];
-            mutation.Target.BaseFont = mutation.Original;
-            mutation.Target.EmitChanged();
-        }
-
-        Mutations.Clear();
-        installed = false;
         installAttempted = false;
-        GD.Print("[StS2ZhFont] Restored original theme fonts.");
+    }
+
+    private enum FontChoiceGroup
+    {
+        Kreon,
+        Bitter,
+        Spectral,
     }
 
     private sealed record ReplacementSpec(
         string ThemeResourcePath,
-        string ReplacementFilename,
-        bool Optional = false,
-        bool UsesConfiguredFont = false);
+        FontChoiceGroup ChoiceGroup,
+        bool Optional = false);
 
     private sealed record FontMutation(
         FontVariation Target,
         Font Original,
-        FontFile Replacement,
-        bool UsesConfiguredFont);
+        FontFile Replacement);
 }
 
 [HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Localization.LocManager), "TriggerLocaleChange")]

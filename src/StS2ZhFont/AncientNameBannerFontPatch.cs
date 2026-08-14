@@ -41,17 +41,24 @@ internal static class SharedThemeFontControlPatch
 
         if (!IsAncientNameTitle(control))
         {
-            // The shared theme already supplies the replacement. Running the
-            // original method would add the game's native Chinese font as a
-            // per-control override and hide that shared replacement.
-            return false;
+            // Only suppress the game's per-control locale override when this
+            // particular shared theme resource has a selected replacement.
+            // This keeps the three font choices independent: a family set to
+            // the default can still use the game's normal Chinese fallback.
+            return !SharedFontThemeManager.IsCustomReplacement(
+                control.GetThemeFont(themeFontName));
         }
 
-        FontFile? replacement = SharedFontThemeManager.GetLoadedReplacement(
-            SharedFontThemeManager.SelectedSpectralReplacementFilename);
+        string? replacementFilename = SharedFontThemeManager.SelectedSpectralReplacementFilename;
+        if (replacementFilename is null)
+        {
+            return true;
+        }
+
+        FontFile? replacement = SharedFontThemeManager.GetLoadedReplacement(replacementFilename);
         if (replacement is null)
         {
-            return false;
+            return true;
         }
 
         if (titleFont is null)
