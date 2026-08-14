@@ -18,7 +18,7 @@
   "STS2ZHFONT-KREON_BOLD_FONT.Custom": "Custom font",
   "STS2ZHFONT-BITTER_FONT.title": "Body italic font",
   "STS2ZHFONT-BITTER_FONT.GameDefault": "Use the embedded English default font",
-  "STS2ZHFONT-BITTER_FONT.SweiSpringSugar": "SweiSpringSugar",
+  "STS2ZHFONT-BITTER_FONT.SweiSpringSugar": "SweiSpringCJKsc",
   "STS2ZHFONT-BITTER_FONT.Custom": "Custom font",
   "STS2ZHFONT-SELECT_SPECTRAL_CUSTOM_FONT.title": "Select title font file",
   "STS2ZHFONT-SELECT_KREON_REGULAR_CUSTOM_FONT.title": "Select body font file",

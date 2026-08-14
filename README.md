@@ -13,7 +13,7 @@
 - `标题字体`：在司源赢宋、南西初夏宋(更窄)、寒蝉锦书宋、用户自定义字体和游戏默认字体之间选择 Spectral 中文字体。
 - `Kreon Regular 字体`：默认使用霞鹜臻楷，也可以切换为仓耳今楷02 W05、用户自定义字体或游戏默认字体。
 - `Kreon Bold 字体`：在仓耳今楷02 W05、用户自定义字体和游戏默认字体之间选择 Kreon Bold 中文字体（试验项）。
-- `正文斜体字体`：在獅尾四季春加糖、用户自定义字体和游戏默认字体之间选择 Bitter 中文字体。
+- `正文斜体字体`：在獅尾四季春、用户自定义字体和游戏默认字体之间选择 Bitter 中文字体。
 - 选择自定义字体后，对应设置项会显示“选择字体文件”按钮；至少选择一个自定义字体时，设置页会显示排版风险提示：不同字体的基线、行高和宽度差异很大，可能出现标题偏上、文字换行或边缘裁切。
 - `开启 MSDF 字体显示优化`：默认开启，为替换字体启用 Godot MSDF 高分辨率渲染。
 
@@ -21,7 +21,7 @@
 
 | 游戏原英文字体 | 中文替换字体 | 说明 |
 | --- | --- | --- |
-| Bitter | `SweiSpringSugarCJKsc-SemiBold.woff` | 獅尾四季春加糖 SC SemiBold 的无损 WOFF 封装。 |
+| Bitter | `SweiSpringCJKsc-SemiBold-GB2312.woff` | 獅尾四季春 SC SemiBold 的 GB2312 裁剪版 WOFF。 |
 | Kreon Regular | `KreonRegular-ZhenKaiGB-Composite.woff` | 默认以 Kreon Regular 为母版加入霞鹜臻楷中文；设置项也可复用 Bold 的仓耳合成字体。 |
 | Kreon Bold | `KreonBold-TsangerJinKai02W05-Composite.woff` | 以 Kreon Bold 为母版，加入仓耳今楷02 W05中文；相较上一版再下移 30 单位，英文、数字、符号保留 Kreon Bold。按仓耳官网条件可免费分发和使用。 |
 | Source Code Pro | 不替换 | 保留游戏原样。 |
@@ -91,7 +91,7 @@ rsync -a --delete \
 
 ## 生成创意工坊发布包
 
-发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。TTF/OTF 会转换为 WOFF，保留全部字形、字符映射和文字布局表。PCK 只包含 BaseLib 设置页需要的 `settings_ui.json`。
+发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 合成字体暂时保留完整字形和布局表。PCK 只包含 BaseLib 设置页需要的 `settings_ui.json`。
 
 先让 Python 找到 FontTools，并使用本机 .NET SDK：
 
@@ -213,7 +213,7 @@ python3 tools/build_kreon_zhenkai_composite.py \
 默认中文后接字母/数字的最小视觉间距为 200 个字体单位，反向组合为 100 个字体单位，可分别用
 `--cjk-to-latin-gap` 与 `--latin-to-cjk-gap` 调整。
 
-`SweiSpringSugarCJKsc-SemiBold.ttf` 也会先加入同样的 GPOS 间距规则，再转换为发布用 WOFF。
+`SweiSpringCJKsc-SemiBold.ttf` 也会先加入同样的 GPOS 间距规则，再裁剪为 GB2312 字符集并转换为发布用 WOFF。
 游戏的 RichText 彩色短数字可能被拆成独立排版段，Mod 会在中西文彩色标签边界补入不可见空格，
 处理 GPOS 无法跨段生效的情况。
 

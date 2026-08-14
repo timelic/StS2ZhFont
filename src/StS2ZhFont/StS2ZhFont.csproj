@@ -102,7 +102,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../fonts/release/SweiSpringSugarCJKsc-SemiBold.woff" Link="SweiSpringSugarCJKsc-SemiBold.woff" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fonts/release/SweiSpringCJKsc-SemiBold-GB2312.woff" Link="SweiSpringCJKsc-SemiBold-GB2312.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/KreonRegular-ZhenKaiGB-Composite.woff" Link="KreonRegular-ZhenKaiGB-Composite.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/KreonBold-TsangerJinKai02W05-Composite.woff" Link="KreonBold-TsangerJinKai02W05-Composite.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/NanXiChuXiaSong-Shifted.woff" Link="NanXiChuXiaSong-Shifted.woff" CopyToOutputDirectory="PreserveNewest" />

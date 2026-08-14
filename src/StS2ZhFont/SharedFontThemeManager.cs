@@ -16,7 +16,7 @@ internal static class SharedFontThemeManager
 {
     internal const string ChineseLanguageCode = "zhs";
 
-    private const int TargetMsdfPixelRange = 24;
+    private const int TargetMsdfPixelRange = 20;
     private const int TargetMsdfSize = 48;
 #if DEBUG
     // These values deliberately affect only the fallback A/B build. Godot
@@ -170,10 +170,10 @@ internal static class SharedFontThemeManager
     private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
     {
         BitterFontChoice.GameDefault => null,
-        BitterFontChoice.SweiSpringSugar => "SweiSpringSugarCJKsc-SemiBold.woff",
+        BitterFontChoice.SweiSpringSugar => "SweiSpringCJKsc-SemiBold-GB2312.woff",
         BitterFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.BitterCustomFont),
-        _ => "SweiSpringSugarCJKsc-SemiBold.woff",
+        _ => "SweiSpringCJKsc-SemiBold-GB2312.woff",
     };
 
     internal static void SynchronizeLanguage(string language)

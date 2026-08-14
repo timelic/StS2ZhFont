@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build the Steam Workshop-ready StS2ZhFont package.
 
-The five shipped fonts are converted to WOFF without subsetting. WOFF keeps
-every glyph available while substantially reducing the download size, and the
-small PCK carries the BaseLib settings localization tables.
+The Bitter font and all Spectral title-font choices are subset to the GB2312
+repertoire before being converted to WOFF. The Kreon composite fonts remain
+unchanged for now because they are still used by the current Release fallback
+implementation. The small PCK carries the BaseLib settings tables.
 """
 
 from __future__ import annotations
@@ -36,19 +37,19 @@ WORKSHOP_PREVIEW_SOURCES = (
 BUILD_OUTPUT = ROOT / "src" / "StS2ZhFont" / "bin" / "Release" / "net9.0"
 
 FONTS = {
-    ROOT / "fonts" / "generated" / "SweiSpringSugarCJKsc-SemiBold-Spaced.ttf": "SweiSpringSugarCJKsc-SemiBold.woff",
+    ROOT / "fonts" / "generated" / "SweiSpringCJKsc-SemiBold-GB2312.ttf": "SweiSpringCJKsc-SemiBold-GB2312.woff",
     ROOT / "fonts" / "generated" / "KreonRegular-ZhenKaiGB-Composite.ttf": "KreonRegular-ZhenKaiGB-Composite.woff",
     ROOT / "fonts" / "generated" / "KreonBold-TsangerJinKai02W05-Composite.ttf": "KreonBold-TsangerJinKai02W05-Composite.woff",
-    ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted.ttf": "NanXiChuXiaSong-Shifted.woff",
-    ROOT / "fonts" / "CorpSrcWinSong-0.400.ttf": "CorpSrcWinSong-0.400.woff",
-    ROOT / "fonts" / "ChillJinshuSong_CompactRegular.otf": "ChillJinshuSong-CompactRegular.woff",
+    ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted-GB2312.ttf": "NanXiChuXiaSong-Shifted.woff",
+    ROOT / "fonts" / "generated" / "CorpSrcWinSong-0.400-GB2312.ttf": "CorpSrcWinSong-0.400.woff",
+    ROOT / "fonts" / "generated" / "ChillJinshuSong_CompactRegular-GB2312.otf": "ChillJinshuSong-CompactRegular.woff",
 }
 
 PACKAGE_FILES = (
     "StS2ZhFont.dll",
     "metadata.json",
     "StS2ZhFont.pck",
-    "SweiSpringSugarCJKsc-SemiBold.woff",
+    "SweiSpringCJKsc-SemiBold-GB2312.woff",
     "KreonRegular-ZhenKaiGB-Composite.woff",
     "KreonBold-TsangerJinKai02W05-Composite.woff",
     "NanXiChuXiaSong-Shifted.woff",
@@ -107,15 +108,42 @@ def build_spaced_swei_font() -> None:
             sys.executable,
             str(SPACING_SCRIPT),
             "--input",
-            str(ROOT / "fonts" / "SweiSpringSugarCJKsc-SemiBold.ttf"),
+            str(ROOT / "fonts" / "SweiSpringCJKsc-SemiBold.ttf"),
             "--output",
-            str(ROOT / "fonts" / "generated" / "SweiSpringSugarCJKsc-SemiBold-Spaced.ttf"),
+            str(ROOT / "fonts" / "generated" / "SweiSpringCJKsc-SemiBold-Spaced.ttf"),
             "--cjk-to-latin-gap",
             "200",
             "--latin-to-cjk-gap",
             "100",
         ]
     )
+
+
+def build_gb2312_fonts() -> None:
+    """Create the cropped runtime sources used by the Workshop package."""
+    from subset_gb2312 import subset_font
+
+    for source, destination in (
+        (
+            ROOT / "fonts" / "generated" / "SweiSpringCJKsc-SemiBold-Spaced.ttf",
+            ROOT / "fonts" / "generated" / "SweiSpringCJKsc-SemiBold-GB2312.ttf",
+        ),
+        (
+            ROOT / "fonts" / "CorpSrcWinSong-0.400.ttf",
+            ROOT / "fonts" / "generated" / "CorpSrcWinSong-0.400-GB2312.ttf",
+        ),
+        (
+            ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted.ttf",
+            ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted-GB2312.ttf",
+        ),
+        (
+            ROOT / "fonts" / "ChillJinshuSong_CompactRegular.otf",
+            ROOT / "fonts" / "generated" / "ChillJinshuSong_CompactRegular-GB2312.otf",
+        ),
+    ):
+        if not source.is_file():
+            raise SystemExit(f"Required font is missing: {source}")
+        subset_font(source, destination)
 
 
 def build_mod() -> None:
@@ -132,7 +160,7 @@ def stage_release_package() -> None:
         "StS2ZhFont.dll": BUILD_OUTPUT / "StS2ZhFont.dll",
         "metadata.json": BUILD_OUTPUT / "metadata.json",
         "StS2ZhFont.pck": BUILD_OUTPUT / "StS2ZhFont.pck",
-        "SweiSpringSugarCJKsc-SemiBold.woff": BUILD_OUTPUT / "SweiSpringSugarCJKsc-SemiBold.woff",
+        "SweiSpringCJKsc-SemiBold-GB2312.woff": BUILD_OUTPUT / "SweiSpringCJKsc-SemiBold-GB2312.woff",
         "KreonRegular-ZhenKaiGB-Composite.woff": BUILD_OUTPUT / "KreonRegular-ZhenKaiGB-Composite.woff",
         "KreonBold-TsangerJinKai02W05-Composite.woff": BUILD_OUTPUT / "KreonBold-TsangerJinKai02W05-Composite.woff",
         "NanXiChuXiaSong-Shifted.woff": BUILD_OUTPUT / "NanXiChuXiaSong-Shifted.woff",
@@ -218,6 +246,7 @@ def print_summary() -> None:
 def main() -> None:
     require_fonttools()
     build_spaced_swei_font()
+    build_gb2312_fonts()
     build_woff_fonts()
     build_mod()
     stage_release_package()
