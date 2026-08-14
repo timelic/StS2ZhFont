@@ -19,6 +19,11 @@ internal static class SharedFontThemeManager
     private const int TargetMsdfPixelRange = 20;
     private const int TargetMsdfSize = 48;
 #if DEBUG
+    private const string ModResourcePrefix = "StS2ZhFontDev";
+#else
+    private const string ModResourcePrefix = "StS2ZhFont";
+#endif
+#if DEBUG
     // These values deliberately affect only the fallback A/B build. Godot
     // applies FontVariation spacing in pixels, so keep the first trial subtle
     // enough for the game's small UI labels as well as its large titles.
@@ -73,6 +78,24 @@ internal static class SharedFontThemeManager
 
     private static readonly Dictionary<string, FontFile> LoadedFonts =
         new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> PrebakedFontResourcePaths =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SweiSpringCJKsc-SemiBold-GB2312.woff"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/SweiSpringCJKsc-SemiBold-GB2312.fontdata",
+            ["CorpSrcWinSong-0.400.woff"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/CorpSrcWinSong-0.400.fontdata",
+            ["NanXiChuXiaSong-Shifted.woff"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/NanXiChuXiaSong-Shifted.fontdata",
+            ["ChillJinshuSong-CompactRegular.woff"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/ChillJinshuSong-CompactRegular.fontdata",
+#if DEBUG
+            ["ZhenKai_GBK-Regular.ttf"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/ZhenKai_GBK-Regular.fontdata",
+            ["TsangerJinKai02-W05.ttf"] =
+                $"res://{ModResourcePrefix}/fonts/prebaked/TsangerJinKai02-W05.fontdata",
+#endif
+        };
     private static readonly List<FontMutation> Mutations = new();
     private static readonly HashSet<ulong> ActiveCustomFontIds = new();
     private static bool installAttempted;
@@ -362,16 +385,55 @@ internal static class SharedFontThemeManager
         string fontPath = CustomFontStorage.IsCustomSourceKey(filename)
             ? CustomFontStorage.ResolveSourcePath(filename)
             : Path.Combine(modDirectory, filename);
-        FontFile loaded = new();
-        Error error = loaded.LoadDynamicFont(fontPath);
-        if (error != Error.Ok)
+
+        FontFile? prebaked = TryLoadPrebakedFont(filename);
+        FontFile loaded;
+        if (prebaked is not null)
         {
-            throw new InvalidOperationException($"Could not load {fontPath}: {error}");
+            loaded = prebaked;
+        }
+        else
+        {
+            loaded = new();
+            Error error = loaded.LoadDynamicFont(fontPath);
+            if (error != Error.Ok)
+            {
+                throw new InvalidOperationException($"Could not load {fontPath}: {error}");
+            }
         }
 
         ConfigureMsdf(loaded);
         LoadedFonts.Add(filename, loaded);
         return loaded;
+    }
+
+    private static FontFile? TryLoadPrebakedFont(string filename)
+    {
+        if (!PrebakedFontResourcePaths.TryGetValue(filename, out string? resourcePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            FontFile? loaded = ResourceLoader.Load<FontFile>(resourcePath);
+            if (loaded is null)
+            {
+                GD.PrintErr($"[StS2ZhFont] Prebaked font resource is unavailable: {resourcePath}");
+            }
+            else
+            {
+                GD.Print($"[StS2ZhFont] Loaded prebaked font resource: {resourcePath}");
+            }
+            return loaded;
+        }
+        catch (Exception exception)
+        {
+            GD.PrintErr(
+                $"[StS2ZhFont] Could not load prebaked font resource {resourcePath}: "
+                + exception.Message);
+            return null;
+        }
     }
 
     private static void RefreshLoadedFontRendering()

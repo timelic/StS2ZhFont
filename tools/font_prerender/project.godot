@@ -1,0 +1,13 @@
+; Minimal Godot project used only by the offline font-cache builder.
+; The game's runtime is Godot 4.5.1, so the generated FontFile resources
+; should always be produced with the matching engine version.
+config_version=5
+
+[application]
+
+config/name="StS2ZhFont Font Pre-renderer"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Create a small Godot 4.5 PCK for the mod's localization assets.
+"""Create a small Godot 4.5 PCK for the mod's assets.
 
-The game loads mod localization tables from the mod PCK.  Keeping this tiny
-packer in the repository avoids requiring a full Godot editor just to package
-two JSON files; the layout follows Godot's public version-3 PCK format.
+The game loads mod localization tables and prerendered font resources from the
+mod PCK. Keeping this tiny packer in the repository avoids requiring a full
+Godot editor; the layout follows Godot's public version-3 PCK format.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import struct
+from fnmatch import fnmatch
 from pathlib import Path
 
 
@@ -26,10 +27,16 @@ def align(value: int, boundary: int) -> int:
     return value if remainder == 0 else value + boundary - remainder
 
 
-def collect_files(source: Path, prefix: str) -> list[tuple[str, bytes]]:
+def collect_files(
+    source: Path,
+    prefix: str,
+    excludes: tuple[str, ...] = (),
+) -> list[tuple[str, bytes]]:
     files: list[tuple[str, bytes]] = []
     for path in sorted(file for file in source.rglob("*") if file.is_file()):
         relative = path.relative_to(source).as_posix()
+        if any(fnmatch(relative, pattern) for pattern in excludes):
+            continue
         files.append((f"{prefix}/{relative}", path.read_bytes()))
 
     if not files:
@@ -37,8 +44,13 @@ def collect_files(source: Path, prefix: str) -> list[tuple[str, bytes]]:
     return files
 
 
-def build_pck(source: Path, output: Path, prefix: str) -> None:
-    files = collect_files(source, prefix)
+def build_pck(
+    source: Path,
+    output: Path,
+    prefix: str,
+    excludes: tuple[str, ...] = (),
+) -> None:
+    files = collect_files(source, prefix, excludes)
     header_size = 4 * 6 + 8 + 8 + 16 * 4
     file_base = align(header_size, PCK_ALIGNMENT)
 
@@ -87,8 +99,14 @@ def main() -> None:
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--prefix", required=True)
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        help="Relative source path or fnmatch pattern to omit from the PCK.",
+    )
     args = parser.parse_args()
-    build_pck(args.source, args.output, args.prefix.strip("/"))
+    build_pck(args.source, args.output, args.prefix.strip("/"), tuple(args.exclude))
 
 
 if __name__ == "__main__":

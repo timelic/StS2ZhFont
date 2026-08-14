@@ -35,7 +35,7 @@ fonts/                          原始候选字体
 fonts/generated/                可部署的合成或位置校正字体
 fonts/release/                  构建时生成并随 Mod 发布的 WOFF 字体
 extracted/game-fonts/           从本机游戏提取的英文与中文原字体
-tools/                          字体提取、合成和位置校正脚本
+tools/                          字体提取、合成、裁剪和 MSDF 预烘焙脚本
 reference/                      参考 Mod 源码
 ```
 
@@ -52,6 +52,7 @@ reference/                      参考 Mod 源码
   `/Users/timel/.dotnet/dotnet`
 - Python 字体工具依赖（FontTools）：
   `/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28gi`
+- Godot 4.5.1：构建时用于生成启动字形缓存；通过 `GODOT` 环境变量指定可执行文件
 
 `StS2ZhFont.csproj` 中的游戏程序集引用为本机绝对路径；迁移至另一台机器时，应先修改 `GodotSharp.dll` 与 `sts2.dll` 的 `HintPath`。
 
@@ -61,6 +62,7 @@ reference/                      参考 Mod 源码
 
 ```bash
 env \
+  GODOT="/path/to/Godot.app/Contents/MacOS/Godot" \
   PATH="/Users/timel/.dotnet:$PATH" \
   DOTNET_ROOT="/Users/timel/.dotnet" \
   dotnet build src/StS2ZhFont/StS2ZhFont.csproj \
@@ -72,6 +74,7 @@ Debug 构建会自动生成开发版元数据和 `StS2ZhFontDev.pck`：
 - ID：`StS2ZhFontDev`
 - 显示名：`[DEV] 铁画银钩 | 细致地优化中文字体`
 - 版本：`v0.2.0-dev`
+- DEV PCK 会额外嵌入 `ZhenKai_GBK-Regular.ttf` 与 `TsangerJinKai02-W05.ttf` 的启动字形缓存；正式版只嵌入发布字体缓存。
 
 构建成功后，必须把产物同步到游戏目录再启动游戏测试。直接在仓库根目录执行：
 
@@ -91,12 +94,13 @@ rsync -a --delete \
 
 ## 生成创意工坊发布包
 
-发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 合成字体暂时保留完整字形和布局表。PCK 只包含 BaseLib 设置页需要的 `settings_ui.json`。
+发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 合成字体暂时保留完整字形和布局表。PCK 还会嵌入四份带启动常用字形缓存的 Godot `FontFile` 资源，以及 BaseLib 设置页需要的 `settings_ui.json`。
 
 先让 Python 找到 FontTools，并使用本机 .NET SDK：
 
 ```bash
 env \
+  GODOT="/path/to/Godot.app/Contents/MacOS/Godot" \
   PATH="/Users/timel/.dotnet:$PATH" \
   DOTNET_ROOT="/Users/timel/.dotnet" \
   PYTHONPATH="/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28gi" \

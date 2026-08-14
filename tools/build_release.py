@@ -4,7 +4,8 @@
 The Bitter font and all Spectral title-font choices are subset to the GB2312
 repertoire before being converted to WOFF. The Kreon composite fonts remain
 unchanged for now because they are still used by the current Release fallback
-implementation. The small PCK carries the BaseLib settings tables.
+implementation. The .NET build also embeds startup MSDF glyph caches into the
+mod PCK. The small PCK carries the BaseLib settings tables and these caches.
 """
 
 from __future__ import annotations

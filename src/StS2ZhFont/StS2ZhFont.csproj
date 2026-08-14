@@ -119,6 +119,35 @@
 
   <Target Name="GenerateModPck" AfterTargets="Build">
     <Exec
-      Command="python3 &quot;$(MSBuildProjectDirectory)/../../tools/build_pck.py&quot; --source &quot;$(MSBuildProjectDirectory)/StS2ZhFont&quot; --output &quot;$(TargetDir)$(ModId).pck&quot; --prefix &quot;$(ModId)&quot;" />
+      Command="python3 &quot;$(MSBuildProjectDirectory)/../../tools/build_pck.py&quot; --source &quot;$(MSBuildProjectDirectory)/StS2ZhFont&quot; --output &quot;$(TargetDir)$(ModId).pck&quot; --prefix &quot;$(ModId)&quot; $(PckExcludeArgs)" />
+  </Target>
+
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <PckExcludeArgs>--exclude &quot;fonts/prebaked/ZhenKai_GBK-Regular.fontdata&quot; --exclude &quot;fonts/prebaked/TsangerJinKai02-W05.fontdata&quot;</PckExcludeArgs>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PrebakedFontSource Include="$(MSBuildProjectDirectory)/../../fonts/release/*.woff" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/SweiSpringCJKsc-SemiBold-GB2312.fontdata" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/CorpSrcWinSong-0.400.fontdata" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/NanXiChuXiaSong-Shifted.fontdata" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/ChillJinshuSong-CompactRegular.fontdata" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PrebakedFontSource Include="$(MSBuildProjectDirectory)/../../fonts/ZhenKai_GBK-Regular.ttf" />
+    <PrebakedFontSource Include="$(MSBuildProjectDirectory)/../../fonts/TsangerJinKai02-W05.ttf" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/ZhenKai_GBK-Regular.fontdata" />
+    <PrebakedFontOutput Include="$(MSBuildProjectDirectory)/StS2ZhFont/fonts/prebaked/TsangerJinKai02-W05.fontdata" />
+  </ItemGroup>
+
+  <Target
+    Name="GeneratePrebakedFonts"
+    BeforeTargets="PrepareForBuild"
+    Condition="'$(SkipFontPrebake)' != 'true'"
+    Inputs="@(PrebakedFontSource);$(MSBuildProjectDirectory)/../../tools/build_prebaked_fonts.py;$(MSBuildProjectDirectory)/../../tools/font_prerender/prerender.gd;$(MSBuildProjectDirectory)/../../tools/font_prerender/startup_chars.txt;$(MSBuildProjectDirectory)/SharedFontThemeManager.cs"
+    Outputs="@(PrebakedFontOutput)">
+    <Exec
+      Command="python3 &quot;$(MSBuildProjectDirectory)/../../tools/build_prebaked_fonts.py&quot; --configuration $(Configuration)" />
   </Target>
 </Project>
