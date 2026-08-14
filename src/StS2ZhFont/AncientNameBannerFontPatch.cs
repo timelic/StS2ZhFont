@@ -14,7 +14,6 @@ namespace StS2ZhFont;
 internal static class SharedThemeFontControlPatch
 {
     private const float BaselineOffset = -0.40f;
-    private const string SpectralReplacement = "NanXiChuXiaSong-Shifted.woff";
 
     private static FontVariation? titleFont;
 
@@ -48,17 +47,27 @@ internal static class SharedThemeFontControlPatch
             return false;
         }
 
-        FontFile? replacement = SharedFontThemeManager.GetLoadedReplacement(SpectralReplacement);
+        FontFile? replacement = SharedFontThemeManager.GetLoadedReplacement(
+            SharedFontThemeManager.SelectedSpectralReplacementFilename);
         if (replacement is null)
         {
             return false;
         }
 
-        titleFont ??= new FontVariation
+        if (titleFont is null)
         {
-            BaseFont = replacement,
-            BaselineOffset = BaselineOffset,
-        };
+            titleFont = new FontVariation
+            {
+                BaseFont = replacement,
+                BaselineOffset = BaselineOffset,
+            };
+        }
+        else if (titleFont.BaseFont != replacement)
+        {
+            titleFont.BaseFont = replacement;
+            titleFont.EmitChanged();
+        }
+
         control.AddThemeFontOverride(themeFontName, titleFont);
         return false;
     }

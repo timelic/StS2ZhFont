@@ -2,6 +2,8 @@
 
 《杀戮尖塔 2》中文字体 Mod。它不是将所有中文文本粗暴替换成同一字体；进入简中时会按游戏共享主题中的英文字体家族，一次性安装对应的中文字体。
 
+本 Mod 依赖 BaseLib，并在 BaseLib 的模组配置页提供“标题字体”设置。默认使用司源赢宋，也可以切换为南西初夏宋或寒蝉锦书宋；三者都会替换游戏原本 Spectral 共享字体对应的中文字体。
+
 此外，Mod 会对替换字体启用 Godot MSDF 渲染，使高分辨率下的中文更清晰；离开简中时会恢复游戏原始字体资源。
 
 ## 当前字体映射
@@ -11,7 +13,7 @@
 | Bitter | `SweiSpringSugarCJKsc-SemiBold.woff` | 獅尾四季春加糖 SC SemiBold 的无损 WOFF 封装。 |
 | Kreon Regular / Bold | `KreonBold-ZhenKaiGB-Composite.woff` | 以 Kreon Bold 为母版，加入臻楷中文；中文上移 30 单位，原 Kreon 可见字符上移 35 单位。 |
 | Source Code Pro | 不替换 | 保留游戏原样。 |
-| Spectral | `NanXiChuXiaSong-Shifted.woff` | 南西初夏宋（简繁），字形整体上移 10 单位。 |
+| Spectral | 默认 `CorpSrcWinSong-0.400.woff`；可选 `NanXiChuXiaSong-Shifted.woff` / `ChillJinshuSong-CompactRegular.woff` | 三者均替换游戏 Spectral 对应的中文字体；默认司源赢宋。 |
 
 ## 工作目录
 
@@ -19,6 +21,7 @@
 src/StS2ZhFont/                 C# Mod 源码
 fonts/                          原始候选字体
 fonts/generated/                可部署的合成或位置校正字体
+fonts/release/                  构建时生成并随 Mod 发布的 WOFF 字体
 extracted/game-fonts/           从本机游戏提取的英文与中文原字体
 tools/                          字体提取、合成和位置校正脚本
 reference/                      参考 Mod 源码
@@ -52,15 +55,23 @@ env \
   --configuration Debug --verbosity minimal
 ```
 
-Debug 构建会自动生成开发版元数据：
+Debug 构建会自动生成开发版元数据和 `StS2ZhFontDev.pck`：
 
 - ID：`StS2ZhFontDev`
 - 显示名：`[DEV] 铁画银钩 | 细致地优化中文字体`
-- 版本：`v0.1.6-dev`
+- 版本：`v0.2.0-dev`
 
-因此可以将 `src/StS2ZhFont/bin/Debug/net9.0/` 的内容部署到：
+构建成功后，必须把产物同步到游戏目录再启动游戏测试。直接在仓库根目录执行：
 
-`/Users/timel/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app/Contents/MacOS/mods/StS2ZhFontDev`
+```bash
+GAME_MOD_DIRECTORY="/Users/timel/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app/Contents/MacOS/mods/StS2ZhFontDev"
+mkdir -p "$GAME_MOD_DIRECTORY"
+rsync -a --delete \
+  src/StS2ZhFont/bin/Debug/net9.0/ \
+  "$GAME_MOD_DIRECTORY/"
+```
+
+这里的 `--delete` 只会清理目标 Mod 目录中已经不在最新 Debug 构建产物里的文件；请确认目标路径保持为上面的 `StS2ZhFontDev`。
 
 构建产物位于：
 
@@ -68,7 +79,7 @@ Debug 构建会自动生成开发版元数据：
 
 ## 生成创意工坊发布包
 
-发布包只带实际运行时会加载的三份字体；候选字体和字体处理的中间产物不会被带入。字体会从 TTF 无损封装为 WOFF，完整保留全部字形、字符映射和文字布局表，同时将字体体积从约 49 MiB 降至约 29 MiB。
+发布包只带实际运行时会加载的五份字体、一个本 Mod 的 PCK 和运行所需文件；字体原文件和字体处理的中间产物不会被带入。TTF/OTF 会转换为 WOFF，保留全部字形、字符映射和文字布局表。PCK 只包含 BaseLib 设置页需要的 `settings_ui.json`。
 
 先让 Python 找到 FontTools，并使用本机 .NET SDK：
 
@@ -89,8 +100,9 @@ env \
 这个目录就是上传内容，包含：
 
 - `StS2ZhFont.dll`
+- `StS2ZhFont.pck`
 - `metadata.json`
-- 三份实际使用的 `.woff` 字体
+- 五份实际使用的 `.woff` 字体
 - `THIRD_PARTY_NOTICES.md`
 - `OFL-1.1.txt`
 - `SHA256SUMS.txt`（用于核对上传内容）
@@ -133,13 +145,16 @@ env \
 
 ## 部署测试包
 
-Mod 安装目录是 `.app` 包内的：
+本地 Debug 测试目录：
+
+`/Users/timel/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app/Contents/MacOS/mods/StS2ZhFontDev`
+
+正式 Release 目录：
 
 `/Users/timel/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app/Contents/MacOS/mods/StS2ZhFont`
 
-将发布包内的文件复制到此目录，然后**完全退出并重新启动游戏**。游戏运行中替换 DLL 或字体不会自动生效。
-
-开发版使用上面的 `StS2ZhFontDev` 目录；正式版使用 `StS2ZhFont` 目录。两个目录可以同时存在，
+本地测试每次构建后都要重新执行上一节的 `rsync`，然后**完全退出并重新启动游戏**。游戏运行中替换
+DLL、PCK 或字体不会自动生效。开发版和正式版目录可以同时存在，
 但测试开发版时应在 Mod 列表中禁用正式版，避免两份 Mod 同时执行同一套 Harmony Patch。
 
 ## 字体处理工具

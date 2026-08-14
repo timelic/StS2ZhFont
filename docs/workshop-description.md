@@ -17,7 +17,7 @@
 - 仅影响简体中文（`zhs`）与字体渲染，不修改文本、数值或玩法。
 - 按原英文字体风格分别匹配中文字体，而不是全局粗暴替换。
 - 支持语言切换，并在切换离开简中时恢复游戏原始字体。
-- 不依赖 BaseLib 或其他 Mod；`affects_gameplay` 为 `false`。
+- 依赖 BaseLib；可在 BaseLib 的模组配置页选择标题字体。`affects_gameplay` 为 `false`。
 
 ### 兼容性与说明
 
@@ -28,7 +28,7 @@
 
 ### 致谢
 
-内置字体分别来自 Source Han Serif、Kreon、LXGW ZhenKai 与南西初夏宋；详细版权与许可见 Mod 文件夹中的 `THIRD_PARTY_NOTICES.md`。
+内置字体分别来自 Source Han Serif、Kreon、LXGW ZhenKai、南西初夏宋、司源赢宋与寒蝉锦书宋；详细版权与许可见 Mod 文件夹中的 `THIRD_PARTY_NOTICES.md`。
 
 ## English description
 
@@ -39,10 +39,19 @@ MSDF rendering for sharper high-resolution text.
 
 - Visual-only: no gameplay or text changes.
 - Only affects Simplified Chinese (`zhs`).
-- No dependency on BaseLib or other Mods.
+- Requires BaseLib for the in-game font selection setting.
 - Do not enable alongside another Chinese font replacement Mod.
 
+Built-in fonts include Source Han Serif, Kreon, LXGW ZhenKai, NanXiChuXiaSong,
+SiYuanYingSong, and ChillJinshuSong. See `THIRD_PARTY_NOTICES.md` for full
+notices and licences.
+
 ## 更新说明
+
+`v0.2.0`
+
+- 增加 BaseLib 模组配置页，可在司源赢宋、南西初夏宋和寒蝉锦书宋之间选择标题字体。
+- 新增两份字体并转换为 WOFF 随 Mod 发布。
 
 `v0.1.6`
 

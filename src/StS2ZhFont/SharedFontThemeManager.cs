@@ -30,7 +30,8 @@ internal static class SharedFontThemeManager
             "SweiSpringSugarCJKsc-SemiBold.woff"),
         new(
             "res://themes/spectral_bold_shared.tres",
-            "NanXiChuXiaSong-Shifted.woff"),
+            "NanXiChuXiaSong-Shifted.woff",
+            UsesConfiguredFont: true),
         // Loadout ships a namespaced copy of the same theme resources. These
         // entries are optional so the base game remains fully independent of
         // that mod.
@@ -49,7 +50,8 @@ internal static class SharedFontThemeManager
         new(
             "res://Loadout/themes/default/spectral_bold_shared.tres",
             "NanXiChuXiaSong-Shifted.woff",
-            Optional: true),
+            Optional: true,
+            UsesConfiguredFont: true),
     ];
 
     private static readonly Dictionary<string, FontFile> LoadedFonts =
@@ -62,6 +64,14 @@ internal static class SharedFontThemeManager
 
     internal static FontFile? GetLoadedReplacement(string filename) =>
         LoadedFonts.TryGetValue(filename, out FontFile? replacement) ? replacement : null;
+
+    internal static string SelectedSpectralReplacementFilename => StS2ZhFontConfig.SpectralFont switch
+    {
+        SpectralFontChoice.SiYuanYingSong => "CorpSrcWinSong-0.400.woff",
+        SpectralFontChoice.NanXiChuXiaSong => "NanXiChuXiaSong-Shifted.woff",
+        SpectralFontChoice.ChillJinShuSong => "ChillJinshuSong-CompactRegular.woff",
+        _ => "CorpSrcWinSong-0.400.woff",
+    };
 
     internal static void SynchronizeLanguage(string language)
     {
@@ -105,8 +115,12 @@ internal static class SharedFontThemeManager
                         $"{spec.ThemeResourcePath} did not load as FontVariation.");
                 }
 
-                FontFile replacement = LoadReplacement(spec.ReplacementFilename);
-                prepared.Add(new FontMutation(variation, variation.BaseFont, replacement));
+                FontFile replacement = LoadReplacement(ResolveReplacementFilename(spec));
+                prepared.Add(new FontMutation(
+                    variation,
+                    variation.BaseFont,
+                    replacement,
+                    spec.UsesConfiguredFont));
             }
 
             foreach (FontMutation mutation in prepared)
@@ -131,6 +145,35 @@ internal static class SharedFontThemeManager
             // is renamed by a game update, the game can safely keep its native
             // locale substitution instead of receiving a partial installation.
             GD.PrintErr($"[StS2ZhFont] Shared Chinese font install skipped: {exception.Message}");
+        }
+    }
+
+    internal static void RefreshConfiguredSpectralFont()
+    {
+        if (!installed)
+        {
+            return;
+        }
+
+        try
+        {
+            FontFile replacement = LoadReplacement(SelectedSpectralReplacementFilename);
+            foreach (FontMutation mutation in Mutations)
+            {
+                if (!mutation.UsesConfiguredFont || mutation.Target.BaseFont == replacement)
+                {
+                    continue;
+                }
+
+                mutation.Target.BaseFont = replacement;
+                mutation.Target.EmitChanged();
+            }
+
+            GD.Print($"[StS2ZhFont] Switched Spectral replacement to {SelectedSpectralReplacementFilename}.");
+        }
+        catch (Exception exception)
+        {
+            GD.PrintErr($"[StS2ZhFont] Could not switch Spectral replacement: {exception.Message}");
         }
     }
 
@@ -159,6 +202,9 @@ internal static class SharedFontThemeManager
         LoadedFonts.Add(filename, loaded);
         return loaded;
     }
+
+    private static string ResolveReplacementFilename(ReplacementSpec spec) =>
+        spec.UsesConfiguredFont ? SelectedSpectralReplacementFilename : spec.ReplacementFilename;
 
     private static void ConfigureMsdf(FontFile fontFile)
     {
@@ -192,9 +238,14 @@ internal static class SharedFontThemeManager
     private sealed record ReplacementSpec(
         string ThemeResourcePath,
         string ReplacementFilename,
-        bool Optional = false);
+        bool Optional = false,
+        bool UsesConfiguredFont = false);
 
-    private sealed record FontMutation(FontVariation Target, Font Original, FontFile Replacement);
+    private sealed record FontMutation(
+        FontVariation Target,
+        Font Original,
+        FontFile Replacement,
+        bool UsesConfiguredFont);
 }
 
 [HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Localization.LocManager), "TriggerLocaleChange")]

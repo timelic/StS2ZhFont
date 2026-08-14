@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the minimal Steam Workshop-ready StS2ZhFont package.
+"""Build the Steam Workshop-ready StS2ZhFont package.
 
-The three shipped fonts are converted from TTF to WOFF without subsetting.
-WOFF is lossless, supported by Godot's runtime font loader, and keeps every
-glyph available while substantially reducing the download size.
+The five shipped fonts are converted to WOFF without subsetting. WOFF keeps
+every glyph available while substantially reducing the download size, and the
+small PCK carries the BaseLib settings localization tables.
 """
 
 from __future__ import annotations
@@ -39,14 +39,19 @@ FONTS = {
     ROOT / "fonts" / "generated" / "SweiSpringSugarCJKsc-SemiBold-Spaced.ttf": "SweiSpringSugarCJKsc-SemiBold.woff",
     ROOT / "fonts" / "generated" / "KreonBold-ZhenKaiGB-Composite.ttf": "KreonBold-ZhenKaiGB-Composite.woff",
     ROOT / "fonts" / "generated" / "NanXiChuXiaSong-Shifted.ttf": "NanXiChuXiaSong-Shifted.woff",
+    ROOT / "fonts" / "CorpSrcWinSong-0.400.ttf": "CorpSrcWinSong-0.400.woff",
+    ROOT / "fonts" / "ChillJinshuSong_CompactRegular.otf": "ChillJinshuSong-CompactRegular.woff",
 }
 
 PACKAGE_FILES = (
     "StS2ZhFont.dll",
     "metadata.json",
+    "StS2ZhFont.pck",
     "SweiSpringSugarCJKsc-SemiBold.woff",
     "KreonBold-ZhenKaiGB-Composite.woff",
     "NanXiChuXiaSong-Shifted.woff",
+    "CorpSrcWinSong-0.400.woff",
+    "ChillJinshuSong-CompactRegular.woff",
     "THIRD_PARTY_NOTICES.md",
     "OFL-1.1.txt",
 )
@@ -124,9 +129,12 @@ def stage_release_package() -> None:
     sources = {
         "StS2ZhFont.dll": BUILD_OUTPUT / "StS2ZhFont.dll",
         "metadata.json": BUILD_OUTPUT / "metadata.json",
+        "StS2ZhFont.pck": BUILD_OUTPUT / "StS2ZhFont.pck",
         "SweiSpringSugarCJKsc-SemiBold.woff": BUILD_OUTPUT / "SweiSpringSugarCJKsc-SemiBold.woff",
         "KreonBold-ZhenKaiGB-Composite.woff": BUILD_OUTPUT / "KreonBold-ZhenKaiGB-Composite.woff",
         "NanXiChuXiaSong-Shifted.woff": BUILD_OUTPUT / "NanXiChuXiaSong-Shifted.woff",
+        "CorpSrcWinSong-0.400.woff": BUILD_OUTPUT / "CorpSrcWinSong-0.400.woff",
+        "ChillJinshuSong-CompactRegular.woff": BUILD_OUTPUT / "ChillJinshuSong-CompactRegular.woff",
         "THIRD_PARTY_NOTICES.md": ROOT / "THIRD_PARTY_NOTICES.md",
         "OFL-1.1.txt": ROOT / "OFL-1.1.txt",
     }

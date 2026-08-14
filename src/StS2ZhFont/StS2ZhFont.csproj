@@ -7,9 +7,9 @@
     <Nullable>enable</Nullable>
 
     <ModAuthor>timel</ModAuthor>
-    <ModDescription>按界面原有英文字体风格替换简体中文字体，并启用 MSDF 提升高分辨率清晰度。仅影响视觉效果。</ModDescription>
+    <ModDescription>按界面原有英文字体风格替换简体中文字体，并可通过 BaseLib 选择标题字体；启用 MSDF 提升高分辨率清晰度。仅影响视觉效果。</ModDescription>
     <ModMinGameVersion>0.107.1</ModMinGameVersion>
-    <ModHasPck>false</ModHasPck>
+    <ModHasPck>true</ModHasPck>
     <ModHasDll>true</ModHasDll>
     <ModAffectsGameplay>false</ModAffectsGameplay>
   </PropertyGroup>
@@ -18,14 +18,14 @@
     <AssemblyName>StS2ZhFontDev</AssemblyName>
     <ModId>StS2ZhFontDev</ModId>
     <ModDisplayName>[DEV] 铁画银钩 | 细致地优化中文字体</ModDisplayName>
-    <ModVersion>v0.1.6-dev</ModVersion>
+    <ModVersion>v0.2.0-dev</ModVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
     <AssemblyName>StS2ZhFont</AssemblyName>
     <ModId>StS2ZhFont</ModId>
     <ModDisplayName>铁画银钩 | 细致地优化中文字体</ModDisplayName>
-    <ModVersion>v0.1.6</ModVersion>
+    <ModVersion>v0.2.0</ModVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -57,9 +57,12 @@
       <Text>  &quot;min_game_version&quot;: &quot;$(ModMinGameVersion)&quot;,</Text>
     </ModMetadataLine>
     <ModMetadataLine Include="line10">
-      <Text>  &quot;affects_gameplay&quot;: $(ModAffectsGameplay)</Text>
+      <Text>  &quot;dependencies&quot;: [{&quot;id&quot;: &quot;BaseLib&quot;, &quot;min_version&quot;: &quot;3.4.4&quot;}],</Text>
     </ModMetadataLine>
     <ModMetadataLine Include="line11">
+      <Text>  &quot;affects_gameplay&quot;: $(ModAffectsGameplay)</Text>
+    </ModMetadataLine>
+    <ModMetadataLine Include="line12">
       <Text>}</Text>
     </ModMetadataLine>
 
@@ -92,11 +95,22 @@
       <HintPath>/Users/timel/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app/Contents/Resources/data_sts2_macos_arm64/sts2.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="BaseLib">
+      <HintPath>/Users/timel/Library/Application Support/Steam/steamapps/workshop/content/2868840/3737335127/BaseLib/BaseLib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>
     <None Include="../../fonts/release/SweiSpringSugarCJKsc-SemiBold.woff" Link="SweiSpringSugarCJKsc-SemiBold.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/KreonBold-ZhenKaiGB-Composite.woff" Link="KreonBold-ZhenKaiGB-Composite.woff" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/release/NanXiChuXiaSong-Shifted.woff" Link="NanXiChuXiaSong-Shifted.woff" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fonts/release/CorpSrcWinSong-0.400.woff" Link="CorpSrcWinSong-0.400.woff" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../fonts/release/ChillJinshuSong-CompactRegular.woff" Link="ChillJinshuSong-CompactRegular.woff" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="GenerateModPck" AfterTargets="Build">
+    <Exec
+      Command="python3 &quot;$(MSBuildProjectDirectory)/../../tools/build_pck.py&quot; --source &quot;$(MSBuildProjectDirectory)/StS2ZhFont&quot; --output &quot;$(TargetDir)$(ModId).pck&quot; --prefix &quot;$(ModId)&quot;" />
+  </Target>
 </Project>

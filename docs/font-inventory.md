@@ -27,6 +27,8 @@
 
 ## 对 Mod 的含义
 
+当前 Spectral 共享资源对应的中文字体由 BaseLib 配置项控制：默认使用司源赢宋，也可以切换为南西初夏宋或寒蝉锦书宋。三份字体都通过 `FontFile.LoadDynamicFont` 加载，发布前转换为保留完整字形和布局表的 WOFF。
+
 游戏的本地化替换接口只有三个槽位：`Regular`、`Bold`、`Italic`。它会根据控件请求的槽位替换当前语言的字体；并不提供“按 Kreon / Spectral / Source Code Pro 分别替换”的接口。
 
 因此，单纯改写 `FontManager.GetSubstituteFont` 无法区分 Kreon、Spectral 和等宽 Source Code Pro。当前 Mod 在更早的共享主题资源层处理这个问题：按原有共享英文字体资源替换对应的 `FontVariation.BaseFont`，让所有控件继续沿用游戏自己的主题继承关系。
