@@ -32,10 +32,10 @@
 ```
 src/StS2ZhFont/                 C# Mod 源码
 fonts/                          原始候选字体
-fonts/generated/                可部署的合成或位置校正字体
+fonts/generated/                可部署的裁剪或位置校正字体
 fonts/release/                  构建时生成并随 Mod 发布的 WOFF 字体
 extracted/game-fonts/           从本机游戏提取的英文与中文原字体
-tools/                          字体提取、合成、裁剪和 MSDF 预烘焙脚本
+tools/                          字体提取、转换、裁剪和 MSDF 预烘焙脚本
 reference/                      参考 Mod 源码
 ```
 
@@ -181,41 +181,11 @@ DLL、PCK 或字体不会自动生效。开发版和正式版目录可以同时�
 export PYTHONPATH="/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28gi"
 ```
 
-### 构建 Kreon + CJK 合成字体
+### 构建 Kreon 中文 fallback
 
-该工具以对应的 Kreon Regular 或 Bold 为母版，只将 Kreon 不覆盖的码位补入 CJK 字体。这样 Kreon 的英文、数字、符号、字宽、行高和布局表都会保留；可分别调节中文、原 Kreon、数字的轮廓位置。
-
-```bash
-python3 tools/build_kreon_zhenkai_composite.py \
-  --kreon extracted/game-fonts/english/Kreon-Regular.ttf \
-  --cjk-font fonts/ZhenKai_GBK-Regular.ttf \
-  --reference extracted/game-fonts/zhs/SourceHanSerifSC-Bold.otf \
-  --family-name 'Kreon Regular ZhenKai GB Composite' \
-  --postscript-name KreonRegular-ZhenKaiGB-Composite \
-  --vertical-offset 30 \
-  --kreon-glyph-y-offset 35 \
-  --digit-y-offset 0 \
-  --output fonts/generated/KreonRegular-ZhenKaiGB-Composite.ttf
-```
-
-Kreon Bold 的试验字体使用用户提供的仓耳今楷文件：
-
-```bash
-python3 tools/build_kreon_zhenkai_composite.py \
-  --kreon extracted/game-fonts/english/Kreon-Bold.ttf \
-  --cjk-font fonts/TsangerJinKai02-W05.ttf \
-  --reference extracted/game-fonts/zhs/SourceHanSerifSC-Bold.otf \
-  --family-name 'Kreon Bold Tsanger JinKai02 W05 Composite' \
-  --postscript-name KreonBold-TsangerJinKai02W05-Composite \
-  --vertical-offset -30 \
-  --kreon-glyph-y-offset 35 \
-  --digit-y-offset 0 \
-  --output fonts/generated/KreonBold-TsangerJinKai02W05-Composite.ttf
-```
-
-合成字体还会通过 GPOS 仅为相邻的中文与 ASCII 字母/数字组合补足视觉间距；普通中文之间的字宽不变。
-默认中文后接字母/数字的最小视觉间距为 200 个字体单位，反向组合为 100 个字体单位，可分别用
-`--cjk-to-latin-gap` 与 `--latin-to-cjk-gap` 调整。
+正式构建不再生成或分发 Kreon + CJK 合成字体。Kreon Regular/Bold 由游戏提供并保持为主字体；
+`build_release.py` 只把霞鹜臻楷和仓耳今楷转换为独立 WOFF，运行时通过 Godot fallback 链补齐中文。
+这样不会把游戏自带 Kreon 复制进 Mod，也能保留它原有的英文、数字、符号和 fallback 链。
 
 `SweiSpringCJKsc-SemiBold.ttf` 也会先加入同样的 GPOS 间距规则，再裁剪为 GB2312 字符集并转换为发布用 WOFF。
 游戏的 RichText 彩色短数字可能被拆成独立排版段，Mod 会在中西文彩色标签边界补入不可见空格，
@@ -243,7 +213,7 @@ python3 tools/shift_font_vertical.py \
 
 ## 关键实现
 
-- `SharedFontThemeManager.cs`：在语言切换通知 UI 之前，一次性替换共享 `FontVariation` 资源；离开简中时恢复原始资源，并按文件路径缓存动态字体。内置字体直接替换共享字体；用户导入的字体作为共享字体的 fallback，以尽量保留原有英文、数字和符号。
+- `SharedFontThemeManager.cs`：在语言切换通知 UI 之前更新共享 `FontVariation` 资源；Kreon 中文字体与用户字体通过 fallback 链安装，标题和斜体内置字体直接替换对应共享字体。离开简中时恢复原始资源，并按文件路径缓存动态字体。
 - `CustomFontStorage.cs`：通过 Godot 文件选择器导入并验证用户字体，以内容哈希保存到用户数据目录；选择完成后保存配置并刷新当前语言字体。
 - `RichTextCjkSpacingPatch.cs`：仅在简中且确实存在中西文 BBCode 边界时补入窄不可断空格，避免 GPOS 无法跨彩色文本段生效。
 - `ActBannerLayoutPatch.cs`：保留少数中文字体基线和布局的场景级修正。

@@ -27,11 +27,11 @@
 
 ## 对 Mod 的含义
 
-当前 Spectral、Kreon Regular、Kreon Bold 和 Bitter 共享资源对应的中文字体分别由 BaseLib 配置项控制。标题字体默认使用司源赢宋，也可以切换为南西初夏宋(更窄)、寒蝉锦书宋(更宽)、用户自定义字体或游戏默认字体；Kreon Regular、Kreon Bold、正文斜体也可以独立选择内置替换字体、用户自定义字体或游戏默认字体。用户字体会被复制到游戏用户数据目录，并作为共享英文字体的 fallback 加载，以保留英文、数字和符号。设置页还可以关闭默认开启的 MSDF 字体显示优化。替换字体都通过 `FontFile.LoadDynamicFont` 加载；发布包中的 Bitter 与 Spectral 字体裁剪到 GB2312，Kreon 合成字体保留完整字形和布局表。
+当前 Spectral、Kreon Regular、Kreon Bold 和 Bitter 共享资源对应的中文字体分别由 BaseLib 配置项控制。标题字体默认使用司源赢宋，也可以切换为南西初夏宋(更窄)、寒蝉锦书宋(更宽)、用户自定义字体或游戏默认字体；Kreon Regular、Kreon Bold、正文斜体也可以独立选择内置替换字体、用户自定义字体或游戏默认字体。用户字体会被复制到游戏用户数据目录，并作为共享英文字体的 fallback 加载，以保留英文、数字和符号。设置页还可以关闭默认开启的 MSDF 字体显示优化。发布包中的 Bitter 与 Spectral 字体裁剪到 GB2312；霞鹜臻楷和仓耳今楷作为独立 WOFF 分发，并接入游戏自带 Kreon 的 fallback 链。
 
-游戏的本地化替换接口只有三个槽位：`Regular`、`Bold`、`Italic`。它会根据控件请求的槽位替换当前语言的字体；并不提供“按 Kreon / Spectral / Source Code Pro 分别替换”的接口。内置 Bitter 与 Spectral 字体在发布前裁剪到 GB2312 字符集，Kreon 合成字体暂时保留完整字形。
+游戏的本地化替换接口只有三个槽位：`Regular`、`Bold`、`Italic`。它会根据控件请求的槽位替换当前语言的字体；并不提供“按 Kreon / Spectral / Source Code Pro 分别替换”的接口。内置 Bitter 与 Spectral 字体在发布前裁剪到 GB2312 字符集；Kreon 本体不由 Mod 分发。
 
-因此，单纯改写 `FontManager.GetSubstituteFont` 无法区分 Kreon、Spectral 和等宽 Source Code Pro。当前 Mod 在更早的共享主题资源层处理这个问题：按原有共享英文字体资源替换对应的 `FontVariation.BaseFont`，让所有控件继续沿用游戏自己的主题继承关系。
+因此，单纯改写 `FontManager.GetSubstituteFont` 无法区分 Kreon、Spectral 和等宽 Source Code Pro。当前 Mod 在更早的共享主题资源层处理这个问题：按字体家族更新对应 `FontVariation` 的 `BaseFont` 或 fallback 列表，让所有控件继续沿用游戏自己的主题继承关系。
 
 这种方式只在语言切换时执行一次，不会把三个槽位全部返回同一份 `zh_font.ttf`，也不会在每个新建控件上重复分类和覆盖字体。若其他 Mod 需要按 `FontType` 提供通用 CJK 回退字体，仍可单独采用以下思路：
 

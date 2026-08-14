@@ -111,8 +111,8 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <!-- DEV A/B build: load the original CJK files as Godot fallbacks instead
-         of loading the generated Kreon+CJK composite files. -->
+    <!-- DEV loads the original CJK files; Release ships their WOFF versions.
+         Both configurations install them through Godot's fallback chain. -->
     <None Include="../../fonts/ZhenKai_GBK-Regular.ttf" Link="ZhenKai_GBK-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fonts/TsangerJinKai02-W05.ttf" Link="TsangerJinKai02-W05.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

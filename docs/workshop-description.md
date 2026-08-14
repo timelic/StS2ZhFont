@@ -28,7 +28,7 @@
 
 ### 致谢
 
-内置字体分别来自 Source Han Serif、Kreon、仓耳今楷02 W05、南西初夏宋、司源赢宋与寒蝉锦书宋；详细版权与许可见 Mod 文件夹中的 `THIRD_PARTY_NOTICES.md`。
+随 Mod 分发的字体包括獅尾四季春、霞鹜臻楷、仓耳今楷02 W05、南西初夏宋、司源赢宋与寒蝉锦书宋。Kreon 由游戏自身提供，Mod 只把中文字体接入它的 fallback 链；详细版权与许可见 Mod 文件夹中的 `THIRD_PARTY_NOTICES.md`。
 
 ## English description
 
@@ -43,9 +43,10 @@ MSDF rendering for sharper high-resolution text.
 - Custom fonts are copied to the local user-data directory and are not included in the Workshop upload. Different font metrics may affect baselines, line wrapping, or clipping.
 - Do not enable alongside another Chinese font replacement Mod.
 
-Built-in fonts include Source Han Serif, Kreon, TsangerJinKai02,
-NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. See
-`THIRD_PARTY_NOTICES.md` for full notices and licences.
+Bundled fonts include Swei Spring CJK, LXGW ZhenKai, TsangerJinKai02,
+NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. Kreon is supplied by the
+game and is not redistributed by this Mod. See `THIRD_PARTY_NOTICES.md` for
+full notices and licences.
 
 ## 更新说明
 
