@@ -118,7 +118,7 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
             GetLocalizedText("CUSTOM_FONT_LAYOUT_WARNING.body"),
             24);
         body.CustomMinimumSize = new Vector2(324, 96);
-        body.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        body.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         body.SizeFlagsVertical = Control.SizeFlags.Fill;
         body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.FitContent = true;

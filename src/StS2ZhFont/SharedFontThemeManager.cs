@@ -1,6 +1,7 @@
 using System.Reflection;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Localization.Fonts;
 
 namespace StS2ZhFont;
 
@@ -22,34 +23,42 @@ internal static class SharedFontThemeManager
     [
         new(
             "res://themes/kreon_regular_shared.tres",
-            FontChoiceGroup.KreonRegular),
+            FontChoiceGroup.KreonRegular,
+            FontType.Regular),
         new(
             "res://themes/kreon_bold_shared.tres",
-            FontChoiceGroup.KreonBold),
+            FontChoiceGroup.KreonBold,
+            FontType.Bold),
         new(
             "res://themes/bitter_medium_italic_glyph_space_one.tres",
-            FontChoiceGroup.Bitter),
+            FontChoiceGroup.Bitter,
+            FontType.Italic),
         new(
             "res://themes/spectral_bold_shared.tres",
-            FontChoiceGroup.Spectral),
+            FontChoiceGroup.Spectral,
+            FontType.Bold),
         // Loadout ships a namespaced copy of the same theme resources. These
         // entries are optional so the base game remains fully independent of
         // that mod.
         new(
             "res://Loadout/themes/default/kreon_regular_shared.tres",
             FontChoiceGroup.KreonRegular,
+            FontType.Regular,
             Optional: true),
         new(
             "res://Loadout/themes/default/kreon_bold_shared.tres",
             FontChoiceGroup.KreonBold,
+            FontType.Bold,
             Optional: true),
         new(
             "res://Loadout/themes/default/bitter_medium_italic_glyph_space_one.tres",
             FontChoiceGroup.Bitter,
+            FontType.Italic,
             Optional: true),
         new(
             "res://Loadout/themes/default/spectral_bold_shared.tres",
             FontChoiceGroup.Spectral,
+            FontType.Bold,
             Optional: true),
     ];
 
@@ -64,6 +73,9 @@ internal static class SharedFontThemeManager
 
     internal static FontFile? GetLoadedReplacement(string filename) =>
         LoadedFonts.TryGetValue(filename, out FontFile? replacement) ? replacement : null;
+
+    internal static Font? GetNativeChineseFallback(FontType fontType) =>
+        FontManager.GetSubstituteFont(ChineseLanguageCode, fontType);
 
     internal static bool UsesCustomReplacement(Font? font)
     {
@@ -186,23 +198,49 @@ internal static class SharedFontThemeManager
                     continue;
                 }
 
-                FontFile replacement = LoadReplacement(replacementFilename);
+                FontFile replacement;
+                try
+                {
+                    replacement = LoadReplacement(replacementFilename);
+                }
+                catch (Exception exception) when (
+                    CustomFontStorage.IsCustomSourceKey(replacementFilename))
+                {
+                    // A user file can disappear or become unreadable between
+                    // import and the next locale refresh. Do not let one bad
+                    // slot prevent the other selected fonts from installing.
+                    GD.PrintErr(
+                        $"[StS2ZhFont] Could not load custom font for {spec.ChoiceGroup}: "
+                        + exception.Message);
+                    continue;
+                }
                 bool useFallback = CustomFontStorage.IsCustomSourceKey(replacementFilename);
+                Font? nativeFallback = useFallback
+                    ? FontManager.GetSubstituteFont(ChineseLanguageCode, spec.NativeFontType)
+                    : null;
+                if (useFallback && nativeFallback is null)
+                {
+                    GD.PrintErr(
+                        $"[StS2ZhFont] Native Chinese fallback for {spec.ChoiceGroup} "
+                        + "could not be loaded.");
+                }
                 prepared.Add(new FontMutation(
                     variation,
                     variation.BaseFont,
                     replacement,
                     useFallback,
-                    useFallback ? CopyFallbacks(variation.Fallbacks) : null));
+                    useFallback ? CopyFallbacks(variation.Fallbacks) : null,
+                    nativeFallback));
             }
 
             foreach (FontMutation mutation in prepared)
             {
                 if (mutation.UseFallback)
                 {
-                    Godot.Collections.Array<Font> fallbacks = new();
-                    fallbacks.Add(mutation.Replacement);
-                    mutation.Target.Fallbacks = fallbacks;
+                    mutation.Target.Fallbacks = AddCustomFallback(
+                        mutation.OriginalFallbacks,
+                        mutation.Replacement,
+                        mutation.NativeFallback);
                 }
                 else
                 {
@@ -348,7 +386,26 @@ internal static class SharedFontThemeManager
             GD.Print("[StS2ZhFont] Restored original theme fonts.");
         }
 
+        SharedThemeFontControlPatch.ResetCachedTitleFont();
+        ReleaseCustomFontCache();
         installAttempted = false;
+    }
+
+    private static void ReleaseCustomFontCache()
+    {
+        List<string> customKeys = new();
+        foreach (string key in LoadedFonts.Keys)
+        {
+            if (CustomFontStorage.IsCustomSourceKey(key))
+            {
+                customKeys.Add(key);
+            }
+        }
+
+        foreach (string key in customKeys)
+        {
+            LoadedFonts.Remove(key);
+        }
     }
 
     private enum FontChoiceGroup
@@ -362,6 +419,7 @@ internal static class SharedFontThemeManager
     private sealed record ReplacementSpec(
         string ThemeResourcePath,
         FontChoiceGroup ChoiceGroup,
+        FontType NativeFontType,
         bool Optional = false);
 
     private sealed record FontMutation(
@@ -369,7 +427,8 @@ internal static class SharedFontThemeManager
         Font Original,
         FontFile Replacement,
         bool UseFallback,
-        Godot.Collections.Array<Font>? OriginalFallbacks);
+        Godot.Collections.Array<Font>? OriginalFallbacks,
+        Font? NativeFallback);
 
     private static Godot.Collections.Array<Font> CopyFallbacks(
         Godot.Collections.Array<Font> fallbacks)
@@ -381,6 +440,32 @@ internal static class SharedFontThemeManager
         }
 
         return copy;
+    }
+
+    private static Godot.Collections.Array<Font> AddCustomFallback(
+        Godot.Collections.Array<Font>? originalFallbacks,
+        FontFile replacement,
+        Font? nativeFallback)
+    {
+        Godot.Collections.Array<Font> fallbacks = new();
+        fallbacks.Add(replacement);
+        if (nativeFallback is not null)
+        {
+            fallbacks.Add(nativeFallback);
+        }
+
+        if (originalFallbacks is not null)
+        {
+            foreach (Font fallback in originalFallbacks)
+            {
+                if (!fallbacks.Contains(fallback))
+                {
+                    fallbacks.Add(fallback);
+                }
+            }
+        }
+
+        return fallbacks;
     }
 
     private static void RestoreMutation(FontMutation mutation)

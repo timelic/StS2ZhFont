@@ -16,6 +16,21 @@ internal static class SharedThemeFontControlPatch
     private const float BaselineOffset = -0.40f;
 
     private static FontVariation? titleFont;
+    private static readonly Dictionary<ulong, (Control Control, StringName ThemeFontName)> TitleOverrides = new();
+
+    internal static void ResetCachedTitleFont()
+    {
+        foreach ((Control control, StringName themeFontName) in TitleOverrides.Values)
+        {
+            if (GodotObject.IsInstanceValid(control))
+            {
+                control.RemoveThemeFontOverride(themeFontName);
+            }
+        }
+
+        TitleOverrides.Clear();
+        titleFont = null;
+    }
 
     private static bool Prefix(Control control, StringName themeFontName)
     {
@@ -101,6 +116,22 @@ internal static class SharedThemeFontControlPatch
         if (useFallback)
         {
             fallbacks.Add(replacement);
+            Font? nativeFallback = SharedFontThemeManager.GetNativeChineseFallback(FontType.Bold);
+            if (nativeFallback is not null)
+            {
+                fallbacks.Add(nativeFallback);
+            }
+
+            if (baseFont is FontVariation baseVariation)
+            {
+                foreach (Font fallback in baseVariation.Fallbacks)
+                {
+                    if (!fallbacks.Contains(fallback))
+                    {
+                        fallbacks.Add(fallback);
+                    }
+                }
+            }
         }
 
         if (titleFont.Fallbacks.Count != fallbacks.Count
@@ -111,6 +142,7 @@ internal static class SharedThemeFontControlPatch
         }
 
         control.AddThemeFontOverride(themeFontName, titleFont);
+        TitleOverrides[control.GetInstanceId()] = (control, themeFontName);
         return false;
     }
 

@@ -43,6 +43,10 @@ internal static class CustomFontStorage
             Access = FileDialog.AccessEnum.Filesystem,
             UseNativeDialog = true,
             Exclusive = true,
+            Unresizable = false,
+            Transparent = false,
+            MinSize = new Vector2I(760, 520),
+            Size = new Vector2I(760, 520),
         };
         dialog.AddFilter(
             "*.ttf,*.otf,*.woff,*.woff2",
@@ -81,7 +85,67 @@ internal static class CustomFontStorage
             }
         };
 
-        tree.Root.AddChild(dialog);
+        PopupDialog(tree, dialog);
+    }
+
+    private static void PopupDialog(SceneTree tree, FileDialog dialog)
+    {
+        // BaseLib's settings page can be embedded inside another scene. Put
+        // the picker in its own high CanvasLayer so it remains modal in that
+        // case too, and restore the settings focus/mouse state on every close
+        // path (including native dialog cancellation).
+        CanvasLayer layer = new()
+        {
+            Name = "StS2ZhFontNativeFileDialogModal",
+            Layer = 132,
+        };
+        Control shield = new()
+        {
+            Name = "Shield",
+            MouseFilter = Control.MouseFilterEnum.Stop,
+        };
+        ColorRect dim = new()
+        {
+            Color = new Color(0, 0, 0, 0.45f),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        shield.AddChild(dim);
+        layer.AddChild(shield);
+        layer.AddChild(dialog);
+
+        Viewport viewport = tree.Root.GetViewport();
+        Control? previousFocus = viewport.GuiGetFocusOwner();
+        Input.MouseModeEnum previousMouseMode = Input.MouseMode;
+        bool restored = false;
+
+        void FitShield()
+        {
+            if (!GodotObject.IsInstanceValid(shield))
+                return;
+
+            shield.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            dim.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        }
+
+        void RestoreModalState()
+        {
+            if (restored)
+                return;
+
+            restored = true;
+            viewport.SizeChanged -= FitShield;
+            Input.MouseMode = previousMouseMode;
+            if (previousFocus is not null && GodotObject.IsInstanceValid(previousFocus))
+                previousFocus.GrabFocus();
+            if (GodotObject.IsInstanceValid(layer))
+                layer.QueueFree();
+        }
+
+        dialog.TreeExiting += RestoreModalState;
+        viewport.SizeChanged += FitShield;
+        tree.Root.AddChild(layer);
+        Callable.From(FitShield).CallDeferred();
+        Input.MouseMode = Input.MouseModeEnum.Visible;
         dialog.PopupCenteredRatio(0.55f);
     }
 
