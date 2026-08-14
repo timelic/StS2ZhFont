@@ -103,6 +103,8 @@ internal static class SharedFontThemeManager
         SpectralFontChoice.SiYuanYingSong => "CorpSrcWinSong-0.400.woff",
         SpectralFontChoice.NanXiChuXiaSong => "NanXiChuXiaSong-Shifted.woff",
         SpectralFontChoice.ChillJinShuSong => "ChillJinshuSong-CompactRegular.woff",
+        SpectralFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
+            StS2ZhFontConfig.SpectralCustomFont),
         _ => "CorpSrcWinSong-0.400.woff",
     };
 
@@ -113,6 +115,8 @@ internal static class SharedFontThemeManager
         // Reuse the Bold composite for the optional Regular-font choice so
         // the game only loads two composite files in total.
         KreonRegularFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+        KreonRegularFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
+            StS2ZhFontConfig.KreonRegularCustomFont),
         _ => "KreonRegular-ZhenKaiGB-Composite.woff",
     };
 
@@ -120,6 +124,8 @@ internal static class SharedFontThemeManager
     {
         KreonBoldFontChoice.GameDefault => null,
         KreonBoldFontChoice.TsangerJinKai => "KreonBold-TsangerJinKai02W05-Composite.woff",
+        KreonBoldFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
+            StS2ZhFontConfig.KreonBoldCustomFont),
         _ => "KreonBold-TsangerJinKai02W05-Composite.woff",
     };
 
@@ -127,6 +133,8 @@ internal static class SharedFontThemeManager
     {
         BitterFontChoice.GameDefault => null,
         BitterFontChoice.SweiSpringSugar => "SweiSpringSugarCJKsc-SemiBold.woff",
+        BitterFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
+            StS2ZhFontConfig.BitterCustomFont),
         _ => "SweiSpringSugarCJKsc-SemiBold.woff",
     };
 
@@ -179,15 +187,28 @@ internal static class SharedFontThemeManager
                 }
 
                 FontFile replacement = LoadReplacement(replacementFilename);
+                bool useFallback = CustomFontStorage.IsCustomSourceKey(replacementFilename);
                 prepared.Add(new FontMutation(
                     variation,
                     variation.BaseFont,
-                    replacement));
+                    replacement,
+                    useFallback,
+                    useFallback ? CopyFallbacks(variation.Fallbacks) : null));
             }
 
             foreach (FontMutation mutation in prepared)
             {
-                mutation.Target.BaseFont = mutation.Replacement;
+                if (mutation.UseFallback)
+                {
+                    Godot.Collections.Array<Font> fallbacks = new();
+                    fallbacks.Add(mutation.Replacement);
+                    mutation.Target.Fallbacks = fallbacks;
+                }
+                else
+                {
+                    mutation.Target.BaseFont = mutation.Replacement;
+                }
+
                 mutation.Target.EmitChanged();
             }
 
@@ -205,7 +226,7 @@ internal static class SharedFontThemeManager
         {
             foreach (FontMutation mutation in prepared)
             {
-                mutation.Target.BaseFont = mutation.Original;
+                RestoreMutation(mutation);
                 mutation.Target.EmitChanged();
             }
 
@@ -263,7 +284,9 @@ internal static class SharedFontThemeManager
             throw new InvalidOperationException("Could not locate the mod directory.");
         }
 
-        string fontPath = Path.Combine(modDirectory, filename);
+        string fontPath = CustomFontStorage.IsCustomSourceKey(filename)
+            ? CustomFontStorage.ResolveSourcePath(filename)
+            : Path.Combine(modDirectory, filename);
         FontFile loaded = new();
         Error error = loaded.LoadDynamicFont(fontPath);
         if (error != Error.Ok)
@@ -315,7 +338,7 @@ internal static class SharedFontThemeManager
             for (int index = Mutations.Count - 1; index >= 0; index--)
             {
                 FontMutation mutation = Mutations[index];
-                mutation.Target.BaseFont = mutation.Original;
+                RestoreMutation(mutation);
                 mutation.Target.EmitChanged();
             }
 
@@ -344,7 +367,33 @@ internal static class SharedFontThemeManager
     private sealed record FontMutation(
         FontVariation Target,
         Font Original,
-        FontFile Replacement);
+        FontFile Replacement,
+        bool UseFallback,
+        Godot.Collections.Array<Font>? OriginalFallbacks);
+
+    private static Godot.Collections.Array<Font> CopyFallbacks(
+        Godot.Collections.Array<Font> fallbacks)
+    {
+        Godot.Collections.Array<Font> copy = new();
+        foreach (Font fallback in fallbacks)
+        {
+            copy.Add(fallback);
+        }
+
+        return copy;
+    }
+
+    private static void RestoreMutation(FontMutation mutation)
+    {
+        if (mutation.UseFallback)
+        {
+            mutation.Target.Fallbacks = mutation.OriginalFallbacks ?? new Godot.Collections.Array<Font>();
+        }
+        else
+        {
+            mutation.Target.BaseFont = mutation.Original;
+        }
+    }
 }
 
 [HarmonyLib.HarmonyPatch(typeof(MegaCrit.Sts2.Core.Localization.LocManager), "TriggerLocaleChange")]

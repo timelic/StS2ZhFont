@@ -72,17 +72,41 @@ internal static class SharedThemeFontControlPatch
             return true;
         }
 
-        if (titleFont is null)
+        bool useFallback = CustomFontStorage.IsCustomSourceKey(replacementFilename);
+        Font? baseFont = replacement;
+        if (useFallback)
+        {
+            // Custom fonts are Chinese fallbacks elsewhere in the shared
+            // theme. Keep that behavior for the title's baseline-adjusted
+            // variation too, so its Latin text still comes from Spectral.
+            control.RemoveThemeFontOverride(themeFontName);
+            baseFont = control.GetThemeFont(themeFontName);
+        }
+
+        if (baseFont is null)
+        {
+            return true;
+        }
+
+        if (titleFont is null || titleFont.BaseFont != baseFont)
         {
             titleFont = new FontVariation
             {
-                BaseFont = replacement,
+                BaseFont = baseFont,
                 BaselineOffset = BaselineOffset,
             };
         }
-        else if (titleFont.BaseFont != replacement)
+
+        Godot.Collections.Array<Font> fallbacks = new();
+        if (useFallback)
         {
-            titleFont.BaseFont = replacement;
+            fallbacks.Add(replacement);
+        }
+
+        if (titleFont.Fallbacks.Count != fallbacks.Count
+            || (fallbacks.Count > 0 && titleFont.Fallbacks[0] != fallbacks[0]))
+        {
+            titleFont.Fallbacks = fallbacks;
             titleFont.EmitChanged();
         }
 

@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
 
     <ModAuthor>timel</ModAuthor>
-    <ModDescription>按界面原有英文字体风格替换简体中文字体，并可通过 BaseLib 选择标题字体；启用 MSDF 提升高分辨率清晰度。仅影响视觉效果。</ModDescription>
+    <ModDescription>按界面原有英文字体风格替换简体中文字体，并可通过 BaseLib 选择内置或自定义字体；启用 MSDF 提升高分辨率清晰度。仅影响视觉效果。</ModDescription>
     <ModMinGameVersion>0.107.1</ModMinGameVersion>
     <ModHasPck>true</ModHasPck>
     <ModHasDll>true</ModHasDll>
