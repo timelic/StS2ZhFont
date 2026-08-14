@@ -14,9 +14,13 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     [ConfigSection("FontSettings")]
     public static SpectralFontChoice SpectralFont { get; set; } = SpectralFontChoice.SiYuanYingSong;
 
+    public static bool UseEmbeddedEnglishDefaultFont { get; set; }
+
+    public static bool EnableMsdfOptimization { get; set; } = true;
+
     public StS2ZhFontConfig()
     {
-        ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredSpectralFont();
-        OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredSpectralFont;
+        ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredOptions();
+        OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
     }
 }

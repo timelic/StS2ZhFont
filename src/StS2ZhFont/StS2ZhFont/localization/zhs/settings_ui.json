@@ -3,6 +3,8 @@
   "STS2ZHFONT-FONT_SETTINGS.title": "字体设置",
   "STS2ZHFONT-SPECTRAL_FONT.title": "标题字体",
   "STS2ZHFONT-SPECTRAL_FONT.SiYuanYingSong": "司源赢宋",
-  "STS2ZHFONT-SPECTRAL_FONT.NanXiChuXiaSong": "南西初夏宋",
-  "STS2ZHFONT-SPECTRAL_FONT.ChillJinShuSong": "寒蝉锦书宋"
+  "STS2ZHFONT-SPECTRAL_FONT.NanXiChuXiaSong": "南西初夏宋(更窄)",
+  "STS2ZHFONT-SPECTRAL_FONT.ChillJinShuSong": "寒蝉锦书宋(更宽)",
+  "STS2ZHFONT-USE_EMBEDDED_ENGLISH_DEFAULT_FONT.title": "使用嵌入英文字体的默认字体",
+  "STS2ZHFONT-ENABLE_MSDF_OPTIMIZATION.title": "开启 MSDF 字体显示优化"
 }

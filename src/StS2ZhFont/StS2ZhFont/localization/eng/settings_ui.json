@@ -3,6 +3,8 @@
   "STS2ZHFONT-FONT_SETTINGS.title": "Font settings",
   "STS2ZHFONT-SPECTRAL_FONT.title": "Title font",
   "STS2ZHFONT-SPECTRAL_FONT.SiYuanYingSong": "SiYuanYingSong",
-  "STS2ZHFONT-SPECTRAL_FONT.NanXiChuXiaSong": "NanXiChuXiaSong",
-  "STS2ZHFONT-SPECTRAL_FONT.ChillJinShuSong": "ChillJinshuSong"
+  "STS2ZHFONT-SPECTRAL_FONT.NanXiChuXiaSong": "NanXiChuXiaSong (Narrower)",
+  "STS2ZHFONT-SPECTRAL_FONT.ChillJinShuSong": "ChillJinshuSong (Wider)",
+  "STS2ZHFONT-USE_EMBEDDED_ENGLISH_DEFAULT_FONT.title": "Use the embedded English default font",
+  "STS2ZHFONT-ENABLE_MSDF_OPTIMIZATION.title": "Enable MSDF font rendering optimization"
 }

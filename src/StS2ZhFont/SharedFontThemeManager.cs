@@ -1,5 +1,6 @@
 using System.Reflection;
 using Godot;
+using MegaCrit.Sts2.Core.Localization;
 
 namespace StS2ZhFont;
 
@@ -75,7 +76,11 @@ internal static class SharedFontThemeManager
 
     internal static void SynchronizeLanguage(string language)
     {
-        if (string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (StS2ZhFontConfig.UseEmbeddedEnglishDefaultFont)
+        {
+            RestoreOriginals();
+        }
+        else if (string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
         {
             InstallForChinese();
         }
@@ -148,9 +153,16 @@ internal static class SharedFontThemeManager
         }
     }
 
+    internal static void RefreshConfiguredOptions()
+    {
+        RefreshLoadedFontRendering();
+        SynchronizeLanguage(LocManager.Instance?.Language ?? string.Empty);
+        RefreshConfiguredSpectralFont();
+    }
+
     internal static void RefreshConfiguredSpectralFont()
     {
-        if (!installed)
+        if (!installed || StS2ZhFontConfig.UseEmbeddedEnglishDefaultFont)
         {
             return;
         }
@@ -203,14 +215,28 @@ internal static class SharedFontThemeManager
         return loaded;
     }
 
+    private static void RefreshLoadedFontRendering()
+    {
+        foreach (FontFile fontFile in LoadedFonts.Values)
+        {
+            bool wasMsdfEnabled = fontFile.MultichannelSignedDistanceField;
+            ConfigureMsdf(fontFile);
+            if (wasMsdfEnabled != fontFile.MultichannelSignedDistanceField)
+            {
+                fontFile.EmitChanged();
+            }
+        }
+    }
+
     private static string ResolveReplacementFilename(ReplacementSpec spec) =>
         spec.UsesConfiguredFont ? SelectedSpectralReplacementFilename : spec.ReplacementFilename;
 
     private static void ConfigureMsdf(FontFile fontFile)
     {
-        // The FontFile is still unused at this point, so no ClearCache or
-        // scene-tree refresh is needed after configuring the import settings.
-        fontFile.MultichannelSignedDistanceField = true;
+        // The FontFile is still unused when first loaded, so no cache clear is
+        // needed. If the setting changes later, EmitChanged is issued by
+        // RefreshLoadedFontRendering.
+        fontFile.MultichannelSignedDistanceField = StS2ZhFontConfig.EnableMsdfOptimization;
         fontFile.MsdfPixelRange = Math.Max(fontFile.MsdfPixelRange, TargetMsdfPixelRange);
         fontFile.MsdfSize = Math.Max(fontFile.MsdfSize, TargetMsdfSize);
     }
