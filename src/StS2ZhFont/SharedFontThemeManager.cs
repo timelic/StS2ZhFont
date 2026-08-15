@@ -387,7 +387,6 @@ internal static class SharedFontThemeManager
         }
 
         ActBannerLayoutPatch.RefreshActiveBanners();
-        AncientNameBannerLayoutPatch.RefreshActiveBanners();
     }
 
     private static void InstallForChinese()
@@ -601,7 +600,6 @@ internal static class SharedFontThemeManager
         }
 
         ActBannerLayoutPatch.RefreshActiveBanners();
-        AncientNameBannerLayoutPatch.RefreshActiveBanners();
     }
 
     private static Dictionary<FontChoiceGroup, FontSelection> CaptureSelectedSelections() =>
