@@ -2,6 +2,7 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.Fonts;
+using MegaCrit.Sts2.addons.mega_text;
 
 namespace StS2ZhFont;
 
@@ -15,9 +16,11 @@ namespace StS2ZhFont;
 internal static class SharedThemeFontControlPatch
 {
     private const float BaselineOffset = -0.40f;
+    private const int DefaultAutoSizeMaxFont = 100;
 
     private static FontVariation? titleFont;
     private static readonly Dictionary<ulong, (Control Control, StringName ThemeFontName)> TitleOverrides = new();
+    private static readonly Dictionary<ulong, AutoSizeOverrideState> AutoSizeOverrides = new();
     private static readonly Dictionary<
         (ulong ControlId, string ThemeFontName),
         NativeOverrideState> NativeOverrides = new();
@@ -29,6 +32,13 @@ internal static class SharedThemeFontControlPatch
         internal required Font OriginalEnglishFont { get; init; }
         internal required bool HadOriginalOverride { get; init; }
         internal required Font HybridFont { get; init; }
+    }
+
+    private sealed class AutoSizeOverrideState
+    {
+        internal required Control Control { get; init; }
+        internal required int OriginalMaxFontSize { get; init; }
+        internal required int AppliedMaxFontSize { get; init; }
     }
 
     internal static void ResetCachedTitleFont()
@@ -73,6 +83,7 @@ internal static class SharedThemeFontControlPatch
 
         NativeOverrides.Clear();
         SharedFontThemeManager.ClearNativeChineseWithNativeEnglishCache();
+        ResetAutoSizeOverrides();
     }
 
     private static bool Prefix(Control control, FontType fontType, StringName themeFontName)
@@ -105,6 +116,7 @@ internal static class SharedThemeFontControlPatch
             // Keep a control-level replacement that is already managed by the
             // shared-font path. This keeps the existing replacement behavior
             // independent from the native hybrid path below.
+            StabilizeAutoSize(control, themeFontName);
             return false;
         }
 
@@ -150,6 +162,7 @@ internal static class SharedThemeFontControlPatch
             }
 
             control.AddThemeFontOverride(themeFontName, combinedFont);
+            StabilizeAutoSize(control, themeFontName);
             NativeOverrides[key] = new NativeOverrideState
             {
                 Control = control,
@@ -235,8 +248,107 @@ internal static class SharedThemeFontControlPatch
         }
 
         control.AddThemeFontOverride(themeFontName, titleFont);
+        StabilizeAutoSize(control, themeFontName);
         TitleOverrides[control.GetInstanceId()] = (control, themeFontName);
         return false;
+    }
+
+    // Game scenes commonly leave this at MegaLabel's default (100).  Once a
+    // managed font invalidates layout, an unbounded auto-size pass can grow a
+    // compact numeric label all the way to that default.  Keep the upper bound
+    // at the scene's authored size while this mod owns the font replacement.
+    private static void StabilizeAutoSize(Control control, StringName themeFontName)
+    {
+        if (control is MegaLabel megaLabel
+            && megaLabel.AutoSizeEnabled
+            && megaLabel.MaxFontSize == DefaultAutoSizeMaxFont
+            && themeFontName == ThemeConstants.Label.Font
+            && control.HasThemeFontSizeOverride(ThemeConstants.Label.FontSize))
+        {
+            int authoredSize = control.GetThemeFontSize(ThemeConstants.Label.FontSize);
+            if (authoredSize < DefaultAutoSizeMaxFont)
+            {
+                int cappedSize = Math.Max(megaLabel.MinFontSize, authoredSize);
+                RememberAndApplyAutoSizeCap(control, megaLabel.MaxFontSize, cappedSize);
+            }
+
+            return;
+        }
+
+        if (control is not MegaRichTextLabel richTextLabel
+            || !richTextLabel.AutoSizeEnabled
+            || richTextLabel.MaxFontSize != DefaultAutoSizeMaxFont
+            || themeFontName != ThemeConstants.RichTextLabel.NormalFont
+            || !control.HasThemeFontSizeOverride(ThemeConstants.RichTextLabel.NormalFontSize))
+        {
+            return;
+        }
+
+        int richAuthoredSize = control.GetThemeFontSize(
+            ThemeConstants.RichTextLabel.NormalFontSize);
+        if (richAuthoredSize < DefaultAutoSizeMaxFont)
+        {
+            int cappedSize = Math.Max(
+                richTextLabel.MinFontSize,
+                richAuthoredSize);
+            RememberAndApplyAutoSizeCap(control, richTextLabel.MaxFontSize, cappedSize);
+        }
+    }
+
+    private static void RememberAndApplyAutoSizeCap(
+        Control control,
+        int originalMaxFontSize,
+        int cappedMaxFontSize)
+    {
+        if (cappedMaxFontSize >= originalMaxFontSize)
+        {
+            return;
+        }
+
+        ulong controlId = control.GetInstanceId();
+        if (!AutoSizeOverrides.ContainsKey(controlId))
+        {
+            AutoSizeOverrides[controlId] = new AutoSizeOverrideState
+            {
+                Control = control,
+                OriginalMaxFontSize = originalMaxFontSize,
+                AppliedMaxFontSize = cappedMaxFontSize,
+            };
+        }
+
+        switch (control)
+        {
+            case MegaLabel megaLabel:
+                megaLabel.MaxFontSize = cappedMaxFontSize;
+                break;
+            case MegaRichTextLabel richTextLabel:
+                richTextLabel.MaxFontSize = cappedMaxFontSize;
+                break;
+        }
+    }
+
+    private static void ResetAutoSizeOverrides()
+    {
+        foreach (AutoSizeOverrideState state in AutoSizeOverrides.Values)
+        {
+            if (!GodotObject.IsInstanceValid(state.Control))
+            {
+                continue;
+            }
+
+            switch (state.Control)
+            {
+                case MegaLabel megaLabel when megaLabel.MaxFontSize == state.AppliedMaxFontSize:
+                    megaLabel.MaxFontSize = state.OriginalMaxFontSize;
+                    break;
+                case MegaRichTextLabel richTextLabel
+                    when richTextLabel.MaxFontSize == state.AppliedMaxFontSize:
+                    richTextLabel.MaxFontSize = state.OriginalMaxFontSize;
+                    break;
+            }
+        }
+
+        AutoSizeOverrides.Clear();
     }
 
     private static bool FallbacksEqual(
