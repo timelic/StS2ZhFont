@@ -25,8 +25,8 @@
 | 游戏原英文字体 | 中文替换字体 | 说明 |
 | --- | --- | --- |
 | Bitter | `SweiSpringCJKsc-SemiBold-GB2312.woff` | 獅尾四季春 SC SemiBold 的 GB2312 裁剪版 WOFF。 |
-| Kreon Regular | `ZhenKai_GBK-Regular.ttf` / `TsangerJinKai02-W05.ttf` | Kreon Regular 保持为主字体，选中的中文字体通过 Godot fallback 链补齐汉字；英文、数字和符号继续使用 Kreon。DEV 与 Release 都加载相同的 TTF。 |
-| Kreon Bold | `TsangerJinKai02-W05.ttf` | Kreon Bold 保持为主字体，仓耳今楷中文通过 Godot fallback 链补齐；按仓耳官网条件可免费分发和使用。 |
+| Kreon Regular | `ZhenKai_GBK-Regular.ttf` / `TsangerJinKai02-W05.ttf`（构建源） | Kreon Regular 保持为主字体，选中的中文字体通过 Godot fallback 链补齐汉字；英文、数字和符号继续使用 Kreon。DEV 与 Release 使用相同的预烘焙资源。 |
+| Kreon Bold | `TsangerJinKai02-W05.ttf`（构建源） | Kreon Bold 保持为主字体，仓耳今楷中文通过 Godot fallback 链补齐；按仓耳官网条件可免费分发和使用。 |
 | Source Code Pro | 不替换 | 保留游戏原样。 |
 | Spectral | 默认 `CorpSrcWinSong-0.400.woff`；可选 `NanXiChuXiaSong-Shifted.woff` / `ChillJinshuSong-CompactRegular.woff` | 三者均替换游戏 Spectral 对应的中文字体；默认司源赢宋。 |
 
@@ -76,7 +76,7 @@ Debug 构建会自动生成开发版元数据和 `StS2ZhFontDev.pck`：
 
 - ID：`StS2ZhFontDev`
 - 显示名：`[DEV] 铁画银钩 | 细致地优化中文字体`
-- 版本：`v0.2.0-dev`
+- 版本：`v1.0-dev`
 - DEV 与 Release PCK 都嵌入同一套六份启动字形缓存；霞鹜臻楷和仓耳今楷均从相同的 TTF 生成。
 
 构建成功后，必须把产物同步到游戏目录再启动游戏测试。直接在仓库根目录执行：
@@ -97,7 +97,7 @@ rsync -a --delete \
 
 ## 生成创意工坊发布包
 
-发布包只带实际运行时会加载的六份字体、一个本 Mod 的 PCK 和运行所需文件；除两份运行时 Kreon TTF 外，字体原文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 中文字体以原始 TTF 直接作为 Godot fallback 使用，DEV 与 Release 一致。PCK 还会嵌入带启动常用字形缓存的 Godot `FontFile` 资源，以及 BaseLib 设置页需要的 `settings_ui.json`。
+发布包只带 Mod DLL、PCK 和运行所需文件；字体源文件和字体处理的中间产物不会被带入。Bitter 与三种标题字体仍会先裁剪到 GB2312 字符集，再转换为 WOFF；Kreon 中文字体仍从 TTF 生成 fallback。六份字体都会在构建时预烘焙为带启动常用字形缓存的 Godot `FontFile` 资源并嵌入 PCK，因此 DEV 与 Release 均不需要单独携带 TTF/WOFF。PCK 还会嵌入 BaseLib 设置页需要的 `settings_ui.json`。
 
 先让 Python 找到 FontTools，并使用本机 .NET SDK：
 
@@ -121,7 +121,7 @@ env \
 - `StS2ZhFont.dll`
 - `StS2ZhFont.pck`
 - `metadata.json`
-- 四份实际使用的 `.woff` 字体，以及 `ZhenKai_GBK-Regular.ttf` 和 `TsangerJinKai02-W05.ttf`
+- PCK 内嵌六份预烘焙的 `FontFile` 字体资源（不再额外携带 TTF/WOFF）
 - `THIRD_PARTY_NOTICES.md`
 - `OFL-1.1.txt`
 - `SHA256SUMS.txt`（用于核对上传内容）
@@ -187,7 +187,7 @@ export PYTHONPATH="/var/folders/8n/vlh06pfx34x4jyr_j9bkc6wm0000gn/T/tmp.z6FQSd28
 ### 构建 Kreon 中文 fallback
 
 正式构建不再生成或分发 Kreon + CJK 合成字体。Kreon Regular/Bold 由游戏提供并保持为主字体；
-`build_release.py` 会将霞鹜臻楷和仓耳今楷作为原始 TTF 打包，DEV 和 Release 均通过 Godot fallback 链加载同一份字体。
+`build_release.py` 会将六份字体预烘焙为 Godot `FontFile` 资源并嵌入 PCK；DEV 和 Release 均通过同一套 fallback 资源加载字体，不再将原始 TTF/WOFF 复制到运行目录。
 这样不会把游戏自带 Kreon 复制进 Mod，也能保留它原有的英文、数字、符号和 fallback 链。
 
 `SweiSpringCJKsc-SemiBold.ttf` 也会先加入同样的 GPOS 间距规则，再裁剪为 GB2312 字符集并转换为发布用 WOFF。

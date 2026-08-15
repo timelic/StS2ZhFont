@@ -27,7 +27,7 @@
 
 ## 对 Mod 的含义
 
-当前 Spectral、Kreon Regular、Kreon Bold 和 Bitter 共享资源对应的中文字体分别由 BaseLib 配置项控制。标题字体默认使用司源赢宋，也可以切换为南西初夏宋(更窄)、寒蝉锦书宋(更宽)、用户自定义字体、游戏默认字体或“原生中文字体+原生英文字体”；Kreon Regular、Kreon Bold、正文斜体也可以独立选择内置替换字体、用户自定义字体、游戏默认字体或“原生中文字体+原生英文字体”。用户字体会被复制到游戏用户数据目录，并作为共享英文字体的 fallback 加载，以保留英文、数字和符号。“原生中文字体+原生英文字体”保留每个控件原本的英文 BaseFont，并根据游戏传入的字体类型接入对应的简中 substitute；“游戏默认字体”仍恢复完全原生资源。设置页还可以关闭默认开启的 MSDF 字体显示优化，或关闭默认开启的中西文边界窄空格优化。发布包中的 Bitter 与 Spectral 字体裁剪到 GB2312；霞鹜臻楷和仓耳今楷以原始 TTF 分发，并接入游戏自带 Kreon 的 fallback 链，因此 DEV 与 Release 加载相同的字体源。
+当前 Spectral、Kreon Regular、Kreon Bold 和 Bitter 共享资源对应的中文字体分别由 BaseLib 配置项控制。标题字体默认使用司源赢宋，也可以切换为南西初夏宋(更窄)、寒蝉锦书宋(更宽)、用户自定义字体、游戏默认字体或“原生中文字体+原生英文字体”；Kreon Regular、Kreon Bold、正文斜体也可以独立选择内置替换字体、用户自定义字体、游戏默认字体或“原生中文字体+原生英文字体”。用户字体会被复制到游戏用户数据目录，并作为共享英文字体的 fallback 加载，以保留英文、数字和符号。“原生中文字体+原生英文字体”保留每个控件原本的英文 BaseFont，并根据游戏传入的字体类型接入对应的简中 substitute；“游戏默认字体”仍恢复完全原生资源。设置页还可以关闭默认开启的 MSDF 字体显示优化，或关闭默认开启的中西文边界窄空格优化。Bitter 与 Spectral 字体裁剪到 GB2312；霞鹜臻楷和仓耳今楷由原始 TTF 生成。六份字体均预烘焙为 Godot `FontFile` 并嵌入 PCK，DEV 与 Release 使用相同资源而不再额外分发 TTF/WOFF。
 
 游戏的本地化替换接口只有三个槽位：`Regular`、`Bold`、`Italic`。它会根据控件请求的槽位替换当前语言的字体；并不提供“按 Kreon / Spectral / Source Code Pro 分别替换”的接口。内置 Bitter 与 Spectral 字体在发布前裁剪到 GB2312 字符集；Kreon 本体不由 Mod 分发。
 

@@ -2,11 +2,12 @@
 """Build the Steam Workshop-ready StS2ZhFont package.
 
 The runtime fonts are subset to the GB2312 repertoire where appropriate and
-converted to WOFF. The two Kreon CJK fallback fonts stay as TTF so Release and
-DEV load identical font sources. Kreon remains the primary face while the
-selected CJK face is supplied through Godot's native fallback chain, so no
-composite font is needed in the Release package. The .NET build also embeds
-startup MSDF glyph caches into the mod PCK.
+converted to WOFF before being prebaked into Godot FontFile resources. Kreon
+remains the primary face while the selected CJK face is supplied through
+Godot's native fallback chain, so no composite font is needed in the Release
+package. The .NET build embeds the prebaked resources and their startup MSDF
+glyph caches into the mod PCK; the original TTF/WOFF files remain build inputs
+only.
 """
 
 from __future__ import annotations
@@ -49,12 +50,6 @@ PACKAGE_FILES = (
     "StS2ZhFont.dll",
     "metadata.json",
     "StS2ZhFont.pck",
-    "SweiSpringCJKsc-SemiBold-GB2312.woff",
-    "ZhenKai_GBK-Regular.ttf",
-    "TsangerJinKai02-W05.ttf",
-    "NanXiChuXiaSong-Shifted.woff",
-    "CorpSrcWinSong-0.400.woff",
-    "ChillJinshuSong-CompactRegular.woff",
     "THIRD_PARTY_NOTICES.md",
     "OFL-1.1.txt",
 )
@@ -160,12 +155,6 @@ def stage_release_package() -> None:
         "StS2ZhFont.dll": BUILD_OUTPUT / "StS2ZhFont.dll",
         "metadata.json": BUILD_OUTPUT / "metadata.json",
         "StS2ZhFont.pck": BUILD_OUTPUT / "StS2ZhFont.pck",
-        "SweiSpringCJKsc-SemiBold-GB2312.woff": BUILD_OUTPUT / "SweiSpringCJKsc-SemiBold-GB2312.woff",
-        "ZhenKai_GBK-Regular.ttf": BUILD_OUTPUT / "ZhenKai_GBK-Regular.ttf",
-        "TsangerJinKai02-W05.ttf": BUILD_OUTPUT / "TsangerJinKai02-W05.ttf",
-        "NanXiChuXiaSong-Shifted.woff": BUILD_OUTPUT / "NanXiChuXiaSong-Shifted.woff",
-        "CorpSrcWinSong-0.400.woff": BUILD_OUTPUT / "CorpSrcWinSong-0.400.woff",
-        "ChillJinshuSong-CompactRegular.woff": BUILD_OUTPUT / "ChillJinshuSong-CompactRegular.woff",
         "THIRD_PARTY_NOTICES.md": ROOT / "THIRD_PARTY_NOTICES.md",
         "OFL-1.1.txt": ROOT / "OFL-1.1.txt",
     }

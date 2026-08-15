@@ -8,37 +8,37 @@ namespace StS2ZhFont;
 
 internal enum SpectralFontChoice
 {
-    GameDefault,
-    SiYuanYingSong,
-    NanXiChuXiaSong,
-    ChillJinShuSong,
-    Custom,
-    NativeChineseWithNativeEnglish,
+    GameDefault = 0,
+    NativeChineseWithNativeEnglish = 1,
+    SiYuanYingSong = 2,
+    NanXiChuXiaSong = 3,
+    ChillJinShuSong = 4,
+    Custom = 5,
 }
 
 internal enum KreonRegularFontChoice
 {
-    GameDefault,
-    ZhenKai,
-    TsangerJinKai,
-    Custom,
-    NativeChineseWithNativeEnglish,
+    GameDefault = 0,
+    NativeChineseWithNativeEnglish = 1,
+    ZhenKai = 2,
+    TsangerJinKai = 3,
+    Custom = 4,
 }
 
 internal enum KreonBoldFontChoice
 {
-    GameDefault,
-    TsangerJinKai,
-    Custom,
-    NativeChineseWithNativeEnglish,
+    GameDefault = 0,
+    NativeChineseWithNativeEnglish = 1,
+    TsangerJinKai = 2,
+    Custom = 3,
 }
 
 internal enum BitterFontChoice
 {
-    GameDefault,
-    SweiSpringSugar,
-    Custom,
-    NativeChineseWithNativeEnglish,
+    GameDefault = 0,
+    NativeChineseWithNativeEnglish = 1,
+    SweiSpringSugar = 2,
+    Custom = 3,
 }
 
 internal enum CustomFontSlot
