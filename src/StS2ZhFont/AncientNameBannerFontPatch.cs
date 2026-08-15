@@ -24,14 +24,16 @@ internal static class SharedThemeFontControlPatch
     private static readonly Dictionary<
         (ulong ControlId, string ThemeFontName),
         NativeOverrideState> NativeOverrides = new();
+    private static readonly Dictionary<ulong, Control> TrackedControls = new();
 
     private sealed class NativeOverrideState
     {
         internal required Control Control { get; init; }
         internal required StringName ThemeFontName { get; init; }
         internal required Font OriginalEnglishFont { get; init; }
+        internal required FontType FontType { get; init; }
         internal required bool HadOriginalOverride { get; init; }
-        internal required Font HybridFont { get; init; }
+        internal required FontVariation HybridFont { get; init; }
     }
 
     private sealed class AutoSizeOverrideState
@@ -61,24 +63,24 @@ internal static class SharedThemeFontControlPatch
         {
             Control control = state.Control;
             StringName themeFontName = state.ThemeFontName;
-            if (!GodotObject.IsInstanceValid(control)
-                || control.GetThemeFont(themeFontName) != state.HybridFont)
+            if (GodotObject.IsInstanceValid(control)
+                && control.GetThemeFont(themeFontName) == state.HybridFont)
             {
-                continue;
+                // The original English face can itself be a control-level theme
+                // override (MegaLabel does this in _Ready). Restore that exact
+                // override instead of merely removing our wrapper and exposing a
+                // lower-level Chinese theme font.
+                if (state.HadOriginalOverride)
+                {
+                    control.AddThemeFontOverride(themeFontName, state.OriginalEnglishFont);
+                }
+                else
+                {
+                    control.RemoveThemeFontOverride(themeFontName);
+                }
             }
 
-            // The original English face can itself be a control-level theme
-            // override (MegaLabel does this in _Ready). Restore that exact
-            // override instead of merely removing our wrapper and exposing a
-            // lower-level Chinese theme font.
-            if (state.HadOriginalOverride)
-            {
-                control.AddThemeFontOverride(themeFontName, state.OriginalEnglishFont);
-            }
-            else
-            {
-                control.RemoveThemeFontOverride(themeFontName);
-            }
+            ReleaseNativeOverride(state);
         }
 
         NativeOverrides.Clear();
@@ -120,6 +122,16 @@ internal static class SharedThemeFontControlPatch
         (ulong ControlId, string ThemeFontName) key =
             (control.GetInstanceId(), themeFontName.ToString());
         NativeOverrides.TryGetValue(key, out NativeOverrideState? previousNativeOverride);
+        if (previousNativeOverride is not null
+            && (!GodotObject.IsInstanceValid(previousNativeOverride.Control)
+                || previousNativeOverride.Control != control))
+        {
+            // Instance IDs are normally unique for the lifetime of a session,
+            // but a recycled ID must never inherit another control's font
+            // state if the old TreeExiting signal was missed.
+            RemoveStaleNativeOverride(key, previousNativeOverride);
+            previousNativeOverride = null;
+        }
 
         // Capture the English source before touching the control override. In
         // particular, the first locale pass normally sees the game's own
@@ -160,11 +172,30 @@ internal static class SharedThemeFontControlPatch
 
             control.AddThemeFontOverride(themeFontName, combinedFont);
             StabilizeAutoSize(control, themeFontName);
+            TrackControlLifecycle(control);
+            bool reusesPreviousNativeOverride = previousNativeOverride is not null
+                && previousNativeOverride.OriginalEnglishFont == originalEnglishFont
+                && previousNativeOverride.FontType == fontType
+                && previousNativeOverride.HybridFont == combinedFont;
+            if (!reusesPreviousNativeOverride)
+            {
+                if (previousNativeOverride is not null)
+                {
+                    ReleaseNativeOverride(previousNativeOverride);
+                }
+
+                SharedFontThemeManager.RetainNativeChineseWithNativeEnglishFont(
+                    originalEnglishFont,
+                    fontType,
+                    combinedFont);
+            }
+
             NativeOverrides[key] = new NativeOverrideState
             {
                 Control = control,
                 ThemeFontName = themeFontName,
                 OriginalEnglishFont = originalEnglishFont,
+                FontType = fontType,
                 HadOriginalOverride = hadOriginalOverride,
                 HybridFont = combinedFont,
             };
@@ -251,6 +282,7 @@ internal static class SharedThemeFontControlPatch
 
         control.AddThemeFontOverride(themeFontName, titleFont);
         StabilizeAutoSize(control, themeFontName);
+        TrackControlLifecycle(control);
         TitleOverrides[control.GetInstanceId()] = (control, themeFontName);
         return false;
     }
@@ -308,6 +340,7 @@ internal static class SharedThemeFontControlPatch
         }
 
         ulong controlId = control.GetInstanceId();
+        TrackControlLifecycle(control);
         if (!AutoSizeOverrides.ContainsKey(controlId))
         {
             AutoSizeOverrides[controlId] = new AutoSizeOverrideState
@@ -352,6 +385,77 @@ internal static class SharedThemeFontControlPatch
 
         AutoSizeOverrides.Clear();
     }
+
+    private static void TrackControlLifecycle(Control control)
+    {
+        ulong controlId = control.GetInstanceId();
+        if (TrackedControls.TryGetValue(controlId, out Control? tracked))
+        {
+            if (tracked == control)
+            {
+                return;
+            }
+
+            // Defensive cleanup for an ID that was recycled before the old
+            // control's TreeExiting callback reached us.
+            RemoveControlState(controlId, tracked);
+        }
+
+        TrackedControls[controlId] = control;
+        control.TreeExiting += () => RemoveControlState(controlId, control);
+    }
+
+    private static void RemoveControlState(ulong controlId, Control expectedControl)
+    {
+        if (TrackedControls.TryGetValue(controlId, out Control? tracked)
+            && tracked != expectedControl)
+        {
+            return;
+        }
+
+        TitleOverrides.Remove(controlId);
+        AutoSizeOverrides.Remove(controlId);
+
+        List<(ulong ControlId, string ThemeFontName)> nativeKeys =
+            NativeOverrides.Keys
+                .Where(key => key.ControlId == controlId)
+                .ToList();
+        foreach ((ulong ControlId, string ThemeFontName) key in nativeKeys)
+        {
+            if (NativeOverrides.TryGetValue(key, out NativeOverrideState? state))
+            {
+                NativeOverrides.Remove(key);
+                ReleaseNativeOverride(state);
+            }
+        }
+
+        TrackedControls.Remove(controlId);
+    }
+
+    private static void RemoveStaleNativeOverride(
+        (ulong ControlId, string ThemeFontName) key,
+        NativeOverrideState staleState)
+    {
+        if (TrackedControls.TryGetValue(key.ControlId, out Control? tracked)
+            && tracked == staleState.Control)
+        {
+            RemoveControlState(key.ControlId, staleState.Control);
+            return;
+        }
+
+        if (NativeOverrides.TryGetValue(key, out NativeOverrideState? current)
+            && ReferenceEquals(current, staleState))
+        {
+            NativeOverrides.Remove(key);
+            ReleaseNativeOverride(staleState);
+        }
+    }
+
+    private static void ReleaseNativeOverride(NativeOverrideState state) =>
+        SharedFontThemeManager.ReleaseNativeChineseWithNativeEnglishFont(
+            state.OriginalEnglishFont,
+            state.FontType,
+            state.HybridFont);
 
     private static bool FallbacksEqual(
         Godot.Collections.Array<Font> left,

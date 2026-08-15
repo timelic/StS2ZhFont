@@ -14,16 +14,84 @@ namespace StS2ZhFont;
 internal static class ActBannerLayoutPatch
 {
     private const float ActNameVerticalOffset = 12f;
+    private static readonly Dictionary<ulong, ActNameLayoutState> ActiveActNames = new();
+
+    private sealed class ActNameLayoutState
+    {
+        internal required Control ActName { get; init; }
+        internal required Vector2 OriginalPosition { get; init; }
+    }
 
     private static void Postfix(NActBanner __instance)
     {
-        if (!SharedFontThemeManager.IsSupportedChineseLanguage(
-                LocManager.Instance?.Language))
+        Control actName = __instance.GetNode<Control>("ActName");
+        RefreshActName(TrackActName(actName));
+    }
+
+    internal static void RefreshActiveBanners()
+    {
+        foreach ((ulong controlId, ActNameLayoutState state)
+            in ActiveActNames.ToArray())
+        {
+            if (!GodotObject.IsInstanceValid(state.ActName))
+            {
+                ActiveActNames.Remove(controlId);
+                continue;
+            }
+
+            RefreshActName(state);
+        }
+    }
+
+    private static ActNameLayoutState TrackActName(Control actName)
+    {
+        ulong controlId = actName.GetInstanceId();
+        if (ActiveActNames.TryGetValue(controlId, out ActNameLayoutState? existing))
+        {
+            if (existing.ActName == actName)
+            {
+                return existing;
+            }
+
+            RemoveActName(controlId, existing.ActName);
+        }
+
+        ActNameLayoutState state = new()
+        {
+            ActName = actName,
+            OriginalPosition = actName.Position,
+        };
+        ActiveActNames[controlId] = state;
+        actName.TreeExiting += () => RemoveActName(controlId, actName);
+        return state;
+    }
+
+    private static void RefreshActName(ActNameLayoutState state)
+    {
+        bool hasActiveTitleReplacement =
+            SharedFontThemeManager.IsSupportedChineseLanguage(
+                LocManager.Instance?.Language)
+            && SharedFontThemeManager.SelectedSpectralReplacementFilename is not null
+            && SharedFontThemeManager.UsesCustomReplacement(
+                state.ActName.GetThemeFont("font"));
+        Vector2 desiredPosition = state.OriginalPosition
+            + (hasActiveTitleReplacement
+                ? Vector2.Down * ActNameVerticalOffset
+                : Vector2.Zero);
+        if (state.ActName.Position != desiredPosition)
+        {
+            state.ActName.Position = desiredPosition;
+        }
+    }
+
+    private static void RemoveActName(ulong controlId, Control expectedActName)
+    {
+        if (ActiveActNames.TryGetValue(controlId, out ActNameLayoutState? state)
+            && state.ActName != expectedActName)
         {
             return;
         }
 
-        Control actName = __instance.GetNode<Control>("ActName");
-        actName.Position += Vector2.Down * ActNameVerticalOffset;
+        ActiveActNames.Remove(controlId);
     }
 }

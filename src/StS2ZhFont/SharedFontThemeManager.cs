@@ -108,6 +108,8 @@ internal static class SharedFontThemeManager
     private static readonly Dictionary<FontChoiceGroup, FontSelection> AppliedSelections = new();
     private static readonly Dictionary<(ulong BaseFontId, FontType FontType), FontVariation>
         NativeEnglishFonts = new();
+    private static readonly Dictionary<(ulong BaseFontId, FontType FontType), int>
+        NativeEnglishFontReferenceCounts = new();
     private static bool hasAppliedFontSpacingOptimization;
     private static bool appliedFontSpacingOptimization;
     private static bool installAttempted;
@@ -160,11 +162,16 @@ internal static class SharedFontThemeManager
 
         ulong baseFontId = originalEnglishFont.GetInstanceId();
         (ulong BaseFontId, FontType FontType) key = (baseFontId, fontType);
-        if (NativeEnglishFonts.TryGetValue(key, out FontVariation? cached)
-            && GodotObject.IsInstanceValid(cached)
-            && cached.BaseFont == originalEnglishFont)
+        if (NativeEnglishFonts.TryGetValue(key, out FontVariation? cached))
         {
-            return cached;
+            if (GodotObject.IsInstanceValid(cached)
+                && cached.BaseFont == originalEnglishFont)
+            {
+                return cached;
+            }
+
+            NativeEnglishFonts.Remove(key);
+            NativeEnglishFontReferenceCounts.Remove(key);
         }
 
         float originalBaselineOffset = originalEnglishFont is FontVariation variation
@@ -199,9 +206,51 @@ internal static class SharedFontThemeManager
         return combined;
     }
 
+    internal static void RetainNativeChineseWithNativeEnglishFont(
+        Font originalEnglishFont,
+        FontType fontType,
+        FontVariation hybridFont)
+    {
+        (ulong BaseFontId, FontType FontType) key =
+            (originalEnglishFont.GetInstanceId(), fontType);
+        if (!NativeEnglishFonts.TryGetValue(key, out FontVariation? cached)
+            || cached != hybridFont)
+        {
+            return;
+        }
+
+        NativeEnglishFontReferenceCounts[key] =
+            NativeEnglishFontReferenceCounts.GetValueOrDefault(key) + 1;
+    }
+
+    internal static void ReleaseNativeChineseWithNativeEnglishFont(
+        Font originalEnglishFont,
+        FontType fontType,
+        FontVariation hybridFont)
+    {
+        (ulong BaseFontId, FontType FontType) key =
+            (originalEnglishFont.GetInstanceId(), fontType);
+        if (!NativeEnglishFonts.TryGetValue(key, out FontVariation? cached)
+            || cached != hybridFont)
+        {
+            return;
+        }
+
+        if (!NativeEnglishFontReferenceCounts.TryGetValue(key, out int referenceCount)
+            || referenceCount <= 1)
+        {
+            NativeEnglishFontReferenceCounts.Remove(key);
+            NativeEnglishFonts.Remove(key);
+            return;
+        }
+
+        NativeEnglishFontReferenceCounts[key] = referenceCount - 1;
+    }
+
     internal static void ClearNativeChineseWithNativeEnglishCache()
     {
         NativeEnglishFonts.Clear();
+        NativeEnglishFontReferenceCounts.Clear();
     }
 
     private static bool UsesActiveFont(Font? font, HashSet<ulong> activeFontIds)
@@ -332,6 +381,8 @@ internal static class SharedFontThemeManager
             activeChineseLanguageCode = null;
             RestoreOriginals();
         }
+
+        ActBannerLayoutPatch.RefreshActiveBanners();
     }
 
     private static void InstallForChinese()
@@ -436,7 +487,7 @@ internal static class SharedFontThemeManager
         {
             activeChineseLanguageCode = null;
             RestoreOriginals();
-            RefreshSpacingIfNeeded(spacingChanged);
+            RefreshLiveLayout(spacingChanged);
             return;
         }
 
@@ -450,7 +501,7 @@ internal static class SharedFontThemeManager
         {
             SynchronizeLanguage(language);
             RefreshLocaleFontOverrides();
-            RefreshSpacingIfNeeded(true);
+            RefreshLiveLayout(true);
             return;
         }
 
@@ -465,7 +516,7 @@ internal static class SharedFontThemeManager
 
             SynchronizeLanguage(language);
             RefreshLocaleFontOverrides();
-            RefreshSpacingIfNeeded(spacingChanged || selectionsChanged);
+            RefreshLiveLayout(spacingChanged || selectionsChanged);
             return;
         }
 
@@ -473,7 +524,7 @@ internal static class SharedFontThemeManager
         {
             // The only remaining setting is MSDF. FontFile setters already
             // invalidate their RIDs, so do not tear down the shared theme.
-            RefreshSpacingIfNeeded(spacingChanged);
+            RefreshLiveLayout(spacingChanged);
             return;
         }
 
@@ -498,7 +549,7 @@ internal static class SharedFontThemeManager
             RefreshLocaleFontOverrides();
         }
 
-        RefreshSpacingIfNeeded(spacingChanged || selectionsChanged);
+        RefreshLiveLayout(spacingChanged || selectionsChanged);
     }
 
     private static bool UpdateFontSpacingOptimizationState()
@@ -511,12 +562,14 @@ internal static class SharedFontThemeManager
         return changed;
     }
 
-    private static void RefreshSpacingIfNeeded(bool needed)
+    private static void RefreshLiveLayout(bool refreshSpacing)
     {
-        if (needed)
+        if (refreshSpacing)
         {
             RichTextCjkSpacing.RefreshAllLabels();
         }
+
+        ActBannerLayoutPatch.RefreshActiveBanners();
     }
 
     private static Dictionary<FontChoiceGroup, FontSelection> CaptureSelectedSelections() =>
