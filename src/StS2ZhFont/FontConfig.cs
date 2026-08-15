@@ -84,6 +84,8 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
     public static bool EnableMsdfOptimization { get; set; } = true;
 
+    public static bool EnableUiLayoutAdaptiveOptimization { get; set; } = true;
+
     [ConfigHideInUI]
     public static bool EnableFontSpacingOptimization { get; set; } = true;
 

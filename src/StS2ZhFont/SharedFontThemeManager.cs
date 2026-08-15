@@ -112,6 +112,8 @@ internal static class SharedFontThemeManager
         NativeEnglishFontReferenceCounts = new();
     private static bool hasAppliedFontSpacingOptimization;
     private static bool appliedFontSpacingOptimization;
+    private static bool hasAppliedUiLayoutAdaptiveOptimization;
+    private static bool appliedUiLayoutAdaptiveOptimization;
     private static bool installAttempted;
     private static bool installed;
     private static string? activeChineseLanguageCode;
@@ -346,6 +348,8 @@ internal static class SharedFontThemeManager
 
     internal static void SynchronizeLanguage(string language)
     {
+        UpdateUiLayoutAdaptiveOptimizationState();
+
         if (!hasAppliedFontSpacingOptimization)
         {
             appliedFontSpacingOptimization = StS2ZhFontConfig.EnableFontSpacingOptimization;
@@ -383,6 +387,7 @@ internal static class SharedFontThemeManager
         }
 
         ActBannerLayoutPatch.RefreshActiveBanners();
+        AncientNameBannerLayoutPatch.RefreshActiveBanners();
     }
 
     private static void InstallForChinese()
@@ -473,6 +478,16 @@ internal static class SharedFontThemeManager
     internal static void RefreshConfiguredOptions()
     {
         bool spacingChanged = UpdateFontSpacingOptimizationState();
+        bool uiLayoutAdaptiveOptimizationChanged =
+            UpdateUiLayoutAdaptiveOptimizationState();
+        if (uiLayoutAdaptiveOptimizationChanged)
+        {
+            // The Ancient title uses a control-level FontVariation whose
+            // baseline depends on this option. Rebuild those overrides on the
+            // next locale traversal instead of leaving stale values in place.
+            SharedThemeFontControlPatch.ResetCachedTitleFont();
+        }
+
         RefreshLoadedFontRendering();
         string language = LocManager.Instance?.Language ?? string.Empty;
         if (IsTraditionalChineseLanguage(language))
@@ -524,6 +539,11 @@ internal static class SharedFontThemeManager
         {
             // The only remaining setting is MSDF. FontFile setters already
             // invalidate their RIDs, so do not tear down the shared theme.
+            if (uiLayoutAdaptiveOptimizationChanged)
+            {
+                RefreshLocaleFontOverrides();
+            }
+
             RefreshLiveLayout(spacingChanged);
             return;
         }
@@ -536,9 +556,10 @@ internal static class SharedFontThemeManager
         // requested font cannot be loaded. Decide whether a locale traversal
         // is needed from the selections that were actually applied, rather
         // than from the failed request.
-        bool refreshLocale = RequiresLocaleFontRefresh(
-            previousAppliedSelections,
-            AppliedSelections);
+        bool refreshLocale = uiLayoutAdaptiveOptimizationChanged
+            || RequiresLocaleFontRefresh(
+                previousAppliedSelections,
+                AppliedSelections);
 
         // Shared theme setters update inherited controls themselves. A full
         // locale traversal is only needed when a family enters/leaves a
@@ -562,6 +583,16 @@ internal static class SharedFontThemeManager
         return changed;
     }
 
+    private static bool UpdateUiLayoutAdaptiveOptimizationState()
+    {
+        bool current = StS2ZhFontConfig.EnableUiLayoutAdaptiveOptimization;
+        bool changed = hasAppliedUiLayoutAdaptiveOptimization
+            && appliedUiLayoutAdaptiveOptimization != current;
+        appliedUiLayoutAdaptiveOptimization = current;
+        hasAppliedUiLayoutAdaptiveOptimization = true;
+        return changed;
+    }
+
     private static void RefreshLiveLayout(bool refreshSpacing)
     {
         if (refreshSpacing)
@@ -570,6 +601,7 @@ internal static class SharedFontThemeManager
         }
 
         ActBannerLayoutPatch.RefreshActiveBanners();
+        AncientNameBannerLayoutPatch.RefreshActiveBanners();
     }
 
     private static Dictionary<FontChoiceGroup, FontSelection> CaptureSelectedSelections() =>

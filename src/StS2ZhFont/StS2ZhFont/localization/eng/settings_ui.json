@@ -35,5 +35,6 @@
   "STS2ZHFONT-CUSTOM_FONT_LAYOUT_WARNING.title": "Layout note",
   "STS2ZHFONT-CUSTOM_FONT_LAYOUT_WARNING.body": "Note: Different fonts can have very different baselines, line heights, and widths. Titles may sit too high, text may wrap, or glyphs may be clipped.",
   "STS2ZHFONT-ENABLE_MSDF_OPTIMIZATION.title": "Enable MSDF font rendering optimization",
+  "STS2ZHFONT-ENABLE_UI_LAYOUT_ADAPTIVE_OPTIMIZATION.title": "Adaptive UI Layout Optimization",
   "STS2ZHFONT-ENABLE_FONT_SPACING_OPTIMIZATION.title": "Optimize font spacing"
 }

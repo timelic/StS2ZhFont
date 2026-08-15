@@ -71,6 +71,7 @@ internal static class ActBannerLayoutPatch
         bool hasActiveTitleReplacement =
             SharedFontThemeManager.IsSupportedChineseLanguage(
                 LocManager.Instance?.Language)
+            && StS2ZhFontConfig.EnableUiLayoutAdaptiveOptimization
             && SharedFontThemeManager.SelectedSpectralReplacementFilename is not null
             && SharedFontThemeManager.UsesCustomReplacement(
                 state.ActName.GetThemeFont("font"));

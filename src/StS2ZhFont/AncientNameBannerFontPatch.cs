@@ -241,12 +241,17 @@ internal static class SharedThemeFontControlPatch
             return true;
         }
 
-        if (titleFont is null || titleFont.BaseFont != baseFont)
+        float baselineOffset = StS2ZhFontConfig.EnableUiLayoutAdaptiveOptimization
+            ? BaselineOffset
+            : 0f;
+        if (titleFont is null
+            || titleFont.BaseFont != baseFont
+            || titleFont.BaselineOffset != baselineOffset)
         {
             titleFont = new FontVariation
             {
                 BaseFont = baseFont,
-                BaselineOffset = BaselineOffset,
+                BaselineOffset = baselineOffset,
             };
         }
 
