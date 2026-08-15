@@ -70,17 +70,34 @@ internal static class CustomFontStorage
         dialog.FileSelected += selectedPath =>
         {
             CloseDialog();
+
+            string storedFilename;
             try
             {
-                string storedFilename = Import(selectedPath);
+                storedFilename = Import(selectedPath);
+            }
+            catch (Exception exception)
+            {
+                ModConfig.ModConfigLogger.Error(
+                    $"[StS2ZhFont] Could not import the selected font: {exception.Message}");
+                Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
+                return;
+            }
+
+            try
+            {
                 SetSelectedFont(slot, storedFilename);
                 config.Save();
                 config.ConfigReloaded();
             }
             catch (Exception exception)
             {
+                // The file and config value are already persisted at this
+                // point. Report a runtime refresh failure accurately instead
+                // of mislabeling it as an import/validation error.
                 ModConfig.ModConfigLogger.Error(
-                    $"[StS2ZhFont] Could not import the selected font: {exception.Message}");
+                    "[StS2ZhFont] Font imported and saved, but the live font "
+                    + $"refresh failed: {exception.Message}");
                 Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
             }
         };

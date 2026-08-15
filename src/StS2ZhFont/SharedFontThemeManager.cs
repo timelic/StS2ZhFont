@@ -348,6 +348,11 @@ internal static class SharedFontThemeManager
 
     internal static void SynchronizeLanguage(string language)
     {
+        // Theme resources can be unloaded and recreated while the game moves
+        // between screens. Do not keep mutating a managed wrapper whose native
+        // FontVariation has already been disposed by Godot.
+        ResetInstalledStateIfResourcesAreInvalid();
+
         UpdateUiLayoutAdaptiveOptimizationState();
 
         if (!hasAppliedFontSpacingOptimization)
@@ -476,6 +481,23 @@ internal static class SharedFontThemeManager
 
     internal static void RefreshConfiguredOptions()
     {
+        try
+        {
+            RefreshConfiguredOptionsCore();
+        }
+        catch (Exception exception)
+        {
+            // ConfigChanged and OnConfigReloaded are also used by BaseLib to
+            // update conditional option visibility. Never let a runtime font
+            // refresh exception abort the rest of that event multicast.
+            GD.PrintErr(
+                $"[StS2ZhFont] Could not refresh configured font options: {exception.Message}");
+        }
+    }
+
+    private static void RefreshConfiguredOptionsCore()
+    {
+        ResetInstalledStateIfResourcesAreInvalid();
         bool spacingChanged = UpdateFontSpacingOptimizationState();
         bool uiLayoutAdaptiveOptimizationChanged =
             UpdateUiLayoutAdaptiveOptimizationState();
@@ -918,6 +940,11 @@ internal static class SharedFontThemeManager
         ActiveNativeEnglishFontIds.Clear();
         foreach (FontMutation mutation in Mutations)
         {
+            if (!GodotObject.IsInstanceValid(mutation.Target))
+            {
+                continue;
+            }
+
             if (mutation.Selection.Mode == FontSelectionMode.NativeChineseFallback)
             {
                 ActiveNativeEnglishFontIds.Add(mutation.Target.GetInstanceId());
@@ -925,12 +952,14 @@ internal static class SharedFontThemeManager
             }
 
             ActiveCustomFontIds.Add(mutation.Target.GetInstanceId());
-            if (mutation.Replacement is not null)
+            if (mutation.Replacement is not null
+                && GodotObject.IsInstanceValid(mutation.Replacement))
             {
                 ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
             }
 
-            if (mutation.Fallback is not null)
+            if (mutation.Fallback is not null
+                && GodotObject.IsInstanceValid(mutation.Fallback))
             {
                 ActiveCustomFontIds.Add(mutation.Fallback.GetInstanceId());
             }
@@ -938,12 +967,14 @@ internal static class SharedFontThemeManager
             if (mutation.UseFallback)
             {
                 ActiveFallbackFontIds.Add(mutation.Target.GetInstanceId());
-                if (mutation.Replacement is not null)
+                if (mutation.Replacement is not null
+                    && GodotObject.IsInstanceValid(mutation.Replacement))
                 {
                     ActiveFallbackFontIds.Add(mutation.Replacement.GetInstanceId());
                 }
 
-                if (mutation.Fallback is not null)
+                if (mutation.Fallback is not null
+                    && GodotObject.IsInstanceValid(mutation.Fallback))
                 {
                     ActiveFallbackFontIds.Add(mutation.Fallback.GetInstanceId());
                 }
@@ -997,7 +1028,14 @@ internal static class SharedFontThemeManager
     {
         if (LoadedFonts.TryGetValue(filename, out FontFile? cached))
         {
-            return cached;
+            if (GodotObject.IsInstanceValid(cached))
+            {
+                return cached;
+            }
+
+            // A cached FontFile can outlive the scene resource that referenced
+            // it. Drop the dead wrapper so the next selection gets a fresh RID.
+            LoadedFonts.Remove(filename);
         }
 
         string? modDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
@@ -1062,9 +1100,21 @@ internal static class SharedFontThemeManager
 
     private static void RefreshLoadedFontRendering()
     {
-        foreach (FontFile fontFile in LoadedFonts.Values)
+        List<string> invalidKeys = new();
+        foreach ((string key, FontFile fontFile) in LoadedFonts)
         {
+            if (!GodotObject.IsInstanceValid(fontFile))
+            {
+                invalidKeys.Add(key);
+                continue;
+            }
+
             ConfigureMsdf(fontFile);
+        }
+
+        foreach (string key in invalidKeys)
+        {
+            LoadedFonts.Remove(key);
         }
     }
 
@@ -1159,6 +1209,49 @@ internal static class SharedFontThemeManager
         fontFile.MsdfSize = Math.Max(fontFile.MsdfSize, TargetMsdfSize);
     }
 
+    private static void ResetInstalledStateIfResourcesAreInvalid()
+    {
+        if (Mutations.Count == 0
+            || Mutations.All(mutation => GodotObject.IsInstanceValid(mutation.Target)))
+        {
+            return;
+        }
+
+        // Once one shared theme resource has been unloaded, the other cached
+        // mutations are not safe to reuse either. Restore what is still live
+        // when possible, then force a complete install against fresh resources.
+        for (int index = Mutations.Count - 1; index >= 0; index--)
+        {
+            FontMutation mutation = Mutations[index];
+            if (!GodotObject.IsInstanceValid(mutation.Target))
+            {
+                continue;
+            }
+
+            try
+            {
+                RestoreMutation(mutation);
+            }
+            catch (Exception exception)
+            {
+                GD.PrintErr(
+                    $"[StS2ZhFont] Could not discard stale {mutation.Spec.ChoiceGroup} mutation: "
+                    + exception.Message);
+            }
+        }
+
+        Mutations.Clear();
+        ActiveCustomFontIds.Clear();
+        ActiveFallbackFontIds.Clear();
+        ActiveNativeEnglishFontIds.Clear();
+        AppliedSelections.Clear();
+        SharedThemeFontControlPatch.ResetCachedTitleFont();
+        SharedThemeFontControlPatch.ResetNativeChineseOverrides();
+        ClearNativeChineseWithNativeEnglishCache();
+        installed = false;
+        installAttempted = false;
+    }
+
     private static void RestoreOriginals()
     {
         if (installed)
@@ -1166,7 +1259,21 @@ internal static class SharedFontThemeManager
             for (int index = Mutations.Count - 1; index >= 0; index--)
             {
                 FontMutation mutation = Mutations[index];
-                RestoreMutation(mutation);
+                if (!GodotObject.IsInstanceValid(mutation.Target))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    RestoreMutation(mutation);
+                }
+                catch (Exception exception)
+                {
+                    GD.PrintErr(
+                        $"[StS2ZhFont] Could not restore {mutation.Spec.ChoiceGroup}: "
+                        + exception.Message);
+                }
             }
 
             Mutations.Clear();
@@ -1361,6 +1468,11 @@ internal static class SharedFontThemeManager
     private static void RestoreMutation(FontMutation mutation)
     {
         if (mutation.Selection.Mode == FontSelectionMode.NativeChineseFallback)
+        {
+            return;
+        }
+
+        if (!GodotObject.IsInstanceValid(mutation.Target))
         {
             return;
         }
