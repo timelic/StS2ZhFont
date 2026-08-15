@@ -13,6 +13,7 @@ internal enum SpectralFontChoice
     NanXiChuXiaSong,
     ChillJinShuSong,
     Custom,
+    NativeChineseWithNativeEnglish,
 }
 
 internal enum KreonRegularFontChoice
@@ -21,6 +22,7 @@ internal enum KreonRegularFontChoice
     ZhenKai,
     TsangerJinKai,
     Custom,
+    NativeChineseWithNativeEnglish,
 }
 
 internal enum KreonBoldFontChoice
@@ -28,6 +30,7 @@ internal enum KreonBoldFontChoice
     GameDefault,
     TsangerJinKai,
     Custom,
+    NativeChineseWithNativeEnglish,
 }
 
 internal enum BitterFontChoice
@@ -35,6 +38,7 @@ internal enum BitterFontChoice
     GameDefault,
     SweiSpringSugar,
     Custom,
+    NativeChineseWithNativeEnglish,
 }
 
 internal enum CustomFontSlot

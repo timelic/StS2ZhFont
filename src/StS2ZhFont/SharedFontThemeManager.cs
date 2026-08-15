@@ -31,6 +31,11 @@ internal static class SharedFontThemeManager
     private const int FallbackSpacingBottom = 3;
     private const float ZhenKaiBaselineOffset = -0.025f;
     private const float TsangerBaselineOffset = 0.025f;
+    // Godot expresses this as a fraction of the font height.  Apply it to the
+    // native control-level wrapper's primary RID. The CJK fallback gets its
+    // own variation so the two scripts can be aligned independently.
+    private const float NativeEnglishBaselineOffset = -0.03f;
+    private const float NativeChineseBaselineOffset = 0f;
 
     private static readonly ReplacementSpec[] ReplacementSpecs =
     [
@@ -96,7 +101,10 @@ internal static class SharedFontThemeManager
     private static readonly List<FontMutation> Mutations = new();
     private static readonly HashSet<ulong> ActiveCustomFontIds = new();
     private static readonly HashSet<ulong> ActiveFallbackFontIds = new();
-    private static readonly Dictionary<FontChoiceGroup, string?> AppliedSelections = new();
+    private static readonly HashSet<ulong> ActiveNativeEnglishFontIds = new();
+    private static readonly Dictionary<FontChoiceGroup, FontSelection> AppliedSelections = new();
+    private static readonly Dictionary<(ulong BaseFontId, FontType FontType), FontVariation>
+        NativeEnglishFonts = new();
     private static bool hasAppliedFontSpacingOptimization;
     private static bool appliedFontSpacingOptimization;
     private static bool installAttempted;
@@ -117,7 +125,69 @@ internal static class SharedFontThemeManager
 
     internal static bool UsesFallbackReplacement(Font? font)
     {
-        return UsesActiveFont(font, ActiveFallbackFontIds);
+        return UsesActiveFont(font, ActiveFallbackFontIds)
+            || UsesActiveFont(font, ActiveNativeEnglishFontIds);
+    }
+
+    internal static bool UsesNativeChineseWithNativeEnglish(Font? font)
+    {
+        return UsesActiveFont(font, ActiveNativeEnglishFontIds);
+    }
+
+    internal static FontVariation? GetNativeChineseWithNativeEnglishFont(
+        Font originalEnglishFont,
+        FontType fontType)
+    {
+        Font? nativeFallback = GetNativeChineseFallback(fontType);
+        if (nativeFallback is null)
+        {
+            return null;
+        }
+
+        ulong baseFontId = originalEnglishFont.GetInstanceId();
+        (ulong BaseFontId, FontType FontType) key = (baseFontId, fontType);
+        if (NativeEnglishFonts.TryGetValue(key, out FontVariation? cached)
+            && GodotObject.IsInstanceValid(cached)
+            && cached.BaseFont == originalEnglishFont)
+        {
+            return cached;
+        }
+
+        float originalBaselineOffset = originalEnglishFont is FontVariation variation
+            ? variation.BaselineOffset
+            : 0f;
+        FontVariation combined = new()
+        {
+            BaseFont = originalEnglishFont,
+            // The wrapper is the outer variation that Godot uses to build the
+            // primary English RID. Explicit native fallbacks get independent
+            // RIDs and are shifted separately below.
+            BaselineOffset = originalBaselineOffset + NativeEnglishBaselineOffset,
+        };
+
+        Godot.Collections.Array<Font> fallbacks = new();
+        FontVariation shiftedNativeFallback = new()
+        {
+            BaseFont = nativeFallback,
+            BaselineOffset = NativeChineseBaselineOffset,
+        };
+        fallbacks.Add(shiftedNativeFallback);
+        foreach (Font fallback in CopyEffectiveFallbacks(originalEnglishFont))
+        {
+            if (fallback != nativeFallback && !fallbacks.Contains(fallback))
+            {
+                fallbacks.Add(fallback);
+            }
+        }
+
+        combined.Fallbacks = fallbacks;
+        NativeEnglishFonts[key] = combined;
+        return combined;
+    }
+
+    internal static void ClearNativeChineseWithNativeEnglishCache()
+    {
+        NativeEnglishFonts.Clear();
     }
 
     private static bool UsesActiveFont(Font? font, HashSet<ulong> activeFontIds)
@@ -160,8 +230,13 @@ internal static class SharedFontThemeManager
         SpectralFontChoice.ChillJinShuSong => "ChillJinshuSong-CompactRegular.woff",
         SpectralFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.SpectralCustomFont),
+        SpectralFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "CorpSrcWinSong-0.400.woff",
     };
+
+    internal static bool SelectedSpectralUsesNativeChineseFallback =>
+        StS2ZhFontConfig.SpectralFont
+        == SpectralFontChoice.NativeChineseWithNativeEnglish;
 
     private static string? SelectedKreonRegularReplacementFilename => StS2ZhFontConfig.KreonRegularFont switch
     {
@@ -170,8 +245,13 @@ internal static class SharedFontThemeManager
         KreonRegularFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
         KreonRegularFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonRegularCustomFont),
+        KreonRegularFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "ZhenKai_GBK-Regular.ttf",
     };
+
+    private static bool SelectedKreonRegularUsesNativeChineseFallback =>
+        StS2ZhFontConfig.KreonRegularFont
+        == KreonRegularFontChoice.NativeChineseWithNativeEnglish;
 
     private static string? SelectedKreonBoldReplacementFilename => StS2ZhFontConfig.KreonBoldFont switch
     {
@@ -179,8 +259,13 @@ internal static class SharedFontThemeManager
         KreonBoldFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
         KreonBoldFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.KreonBoldCustomFont),
+        KreonBoldFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "TsangerJinKai02-W05.ttf",
     };
+
+    private static bool SelectedKreonBoldUsesNativeChineseFallback =>
+        StS2ZhFontConfig.KreonBoldFont
+        == KreonBoldFontChoice.NativeChineseWithNativeEnglish;
 
     private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
     {
@@ -188,8 +273,13 @@ internal static class SharedFontThemeManager
         BitterFontChoice.SweiSpringSugar => "SweiSpringCJKsc-SemiBold-GB2312.woff",
         BitterFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
             StS2ZhFontConfig.BitterCustomFont),
+        BitterFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "SweiSpringCJKsc-SemiBold-GB2312.woff",
     };
+
+    private static bool SelectedBitterUsesNativeChineseFallback =>
+        StS2ZhFontConfig.BitterFont
+        == BitterFontChoice.NativeChineseWithNativeEnglish;
 
     internal static void SynchronizeLanguage(string language)
     {
@@ -239,13 +329,13 @@ internal static class SharedFontThemeManager
                         $"{spec.ThemeResourcePath} did not load as FontVariation.");
                 }
 
-                string? replacementFilename = ResolveReplacementFilename(spec);
-                if (replacementFilename is null)
+                FontSelection selection = ResolveSelection(spec);
+                if (selection.Mode == FontSelectionMode.None)
                 {
                     continue;
                 }
 
-                FontMutation? mutation = PrepareMutation(spec, variation, replacementFilename);
+                FontMutation? mutation = PrepareMutation(spec, variation, selection);
                 if (mutation is not null)
                 {
                     prepared.Add(mutation);
@@ -269,12 +359,12 @@ internal static class SharedFontThemeManager
 #if DEBUG
             if (installed)
             {
-                GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts (DEV fallback metrics).");
+                GD.Print("[StS2ZhFont] Installed Chinese theme fonts and native hybrid selectors (DEV fallback metrics).");
             }
 #else
             if (installed)
             {
-                GD.Print("[StS2ZhFont] Installed shared Chinese theme fonts.");
+                GD.Print("[StS2ZhFont] Installed Chinese theme fonts and native hybrid selectors.");
             }
 #endif
         }
@@ -306,7 +396,7 @@ internal static class SharedFontThemeManager
             return;
         }
 
-        Dictionary<FontChoiceGroup, string?> selections = CaptureSelectedFilenames();
+        Dictionary<FontChoiceGroup, FontSelection> selections = CaptureSelectedSelections();
         bool selectionsChanged = !SelectionsEqual(selections, AppliedSelections);
         if (!installed)
         {
@@ -329,14 +419,24 @@ internal static class SharedFontThemeManager
             return;
         }
 
-        bool refreshLocale = RequiresLocaleFontRefresh(selections);
+        Dictionary<FontChoiceGroup, FontSelection> previousAppliedSelections =
+            new(AppliedSelections);
         RefreshInstalledFonts(selections);
+
+        // RefreshInstalledFonts keeps the previous working mutation when a
+        // requested font cannot be loaded. Decide whether a locale traversal
+        // is needed from the selections that were actually applied, rather
+        // than from the failed request.
+        bool refreshLocale = RequiresLocaleFontRefresh(
+            previousAppliedSelections,
+            AppliedSelections);
 
         // Shared theme setters update inherited controls themselves. A full
         // locale traversal is only needed when a family enters/leaves a
         // replacement, or when the Spectral title override changes.
         if (refreshLocale)
         {
+            SharedThemeFontControlPatch.ResetNativeChineseOverrides();
             RefreshLocaleFontOverrides();
         }
 
@@ -361,25 +461,37 @@ internal static class SharedFontThemeManager
         }
     }
 
-    private static Dictionary<FontChoiceGroup, string?> CaptureSelectedFilenames() =>
+    private static Dictionary<FontChoiceGroup, FontSelection> CaptureSelectedSelections() =>
         new()
         {
-            [FontChoiceGroup.KreonRegular] = SelectedKreonRegularReplacementFilename,
-            [FontChoiceGroup.KreonBold] = SelectedKreonBoldReplacementFilename,
-            [FontChoiceGroup.Bitter] = SelectedBitterReplacementFilename,
-            [FontChoiceGroup.Spectral] = SelectedSpectralReplacementFilename,
+            [FontChoiceGroup.KreonRegular] = ResolveSelection(
+                SelectedKreonRegularReplacementFilename,
+                SelectedKreonRegularUsesNativeChineseFallback),
+            [FontChoiceGroup.KreonBold] = ResolveSelection(
+                SelectedKreonBoldReplacementFilename,
+                SelectedKreonBoldUsesNativeChineseFallback),
+            [FontChoiceGroup.Bitter] = ResolveSelection(
+                SelectedBitterReplacementFilename,
+                SelectedBitterUsesNativeChineseFallback),
+            [FontChoiceGroup.Spectral] = ResolveSelection(
+                SelectedSpectralReplacementFilename,
+                SelectedSpectralUsesNativeChineseFallback),
         };
 
+    private static Dictionary<FontChoiceGroup, string?> CaptureSelectedFilenames() =>
+        CaptureSelectedSelections().ToDictionary(
+            pair => pair.Key,
+            pair => pair.Value.Filename);
+
     private static bool SelectionsEqual(
-        Dictionary<FontChoiceGroup, string?> left,
-        Dictionary<FontChoiceGroup, string?> right)
+        Dictionary<FontChoiceGroup, FontSelection> left,
+        Dictionary<FontChoiceGroup, FontSelection> right)
     {
         foreach (FontChoiceGroup group in Enum.GetValues<FontChoiceGroup>())
         {
-            if (!string.Equals(
+            if (!SelectionsEqual(
                     left.GetValueOrDefault(group),
-                    right.GetValueOrDefault(group),
-                    StringComparison.OrdinalIgnoreCase))
+                    right.GetValueOrDefault(group)))
             {
                 return false;
             }
@@ -388,14 +500,25 @@ internal static class SharedFontThemeManager
         return true;
     }
 
+    private static bool SelectionsEqual(FontSelection? left, FontSelection? right)
+    {
+        left ??= FontSelection.None;
+        right ??= FontSelection.None;
+        return left.Mode == right.Mode
+            && string.Equals(left.Filename, right.Filename, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static bool RequiresLocaleFontRefresh(
-        Dictionary<FontChoiceGroup, string?> selections)
+        Dictionary<FontChoiceGroup, FontSelection> previousSelections,
+        Dictionary<FontChoiceGroup, FontSelection> currentSelections)
     {
         foreach (FontChoiceGroup group in Enum.GetValues<FontChoiceGroup>())
         {
-            string? previous = AppliedSelections.GetValueOrDefault(group);
-            string? current = selections.GetValueOrDefault(group);
-            if (string.Equals(previous, current, StringComparison.OrdinalIgnoreCase))
+            FontSelection previous = previousSelections.GetValueOrDefault(group)
+                ?? FontSelection.None;
+            FontSelection current = currentSelections.GetValueOrDefault(group)
+                ?? FontSelection.None;
+            if (SelectionsEqual(previous, current))
             {
                 continue;
             }
@@ -405,7 +528,7 @@ internal static class SharedFontThemeManager
                 return true;
             }
 
-            if ((previous is null) != (current is null))
+            if (previous.Mode != current.Mode)
             {
                 return true;
             }
@@ -415,8 +538,11 @@ internal static class SharedFontThemeManager
     }
 
     private static void RefreshInstalledFonts(
-        Dictionary<FontChoiceGroup, string?> selections)
+        Dictionary<FontChoiceGroup, FontSelection> selections)
     {
+        FontSelection previousSpectralSelection = AppliedSelections.GetValueOrDefault(
+            FontChoiceGroup.Spectral)
+            ?? FontSelection.None;
         Dictionary<string, FontMutation> existing = Mutations.ToDictionary(
             mutation => mutation.Spec.ThemeResourcePath,
             StringComparer.OrdinalIgnoreCase);
@@ -428,13 +554,10 @@ internal static class SharedFontThemeManager
                 continue;
             }
 
-            string? desiredFilename = selections[spec.ChoiceGroup];
+            FontSelection desiredSelection = selections[spec.ChoiceGroup];
             existing.TryGetValue(spec.ThemeResourcePath, out FontMutation? current);
             if (current is not null
-                && string.Equals(
-                    current.ReplacementFilename,
-                    desiredFilename,
-                    StringComparison.OrdinalIgnoreCase))
+                && SelectionsEqual(current.Selection, desiredSelection))
             {
                 continue;
             }
@@ -444,7 +567,7 @@ internal static class SharedFontThemeManager
                 RestoreMutation(current);
             }
 
-            if (desiredFilename is null)
+            if (desiredSelection.Mode == FontSelectionMode.None)
             {
                 if (current is not null)
                 {
@@ -473,7 +596,7 @@ internal static class SharedFontThemeManager
 
             try
             {
-                FontMutation? next = PrepareMutation(spec, variation, desiredFilename);
+                FontMutation? next = PrepareMutation(spec, variation, desiredSelection);
                 if (next is not null)
                 {
                     ApplyMutation(next);
@@ -486,7 +609,7 @@ internal static class SharedFontThemeManager
                 }
                 else if (current is not null)
                 {
-                    // A failed custom-font load must leave the previous
+                    // A failed requested-font load must leave the previous
                     // working mutation active so the next config refresh can
                     // retry without showing a partially reverted family.
                     ApplyMutation(current);
@@ -510,22 +633,21 @@ internal static class SharedFontThemeManager
         installAttempted = installed;
         foreach (FontChoiceGroup group in Enum.GetValues<FontChoiceGroup>())
         {
-            string? desired = selections[group];
-            if (desired is null
+            FontSelection desired = selections[group];
+            if (desired.Mode == FontSelectionMode.None
                 || Mutations.Any(
                     mutation => mutation.Spec.ChoiceGroup == group
                         && !mutation.Spec.Optional
-                        && string.Equals(
-                            mutation.ReplacementFilename,
-                            desired,
-                            StringComparison.OrdinalIgnoreCase)))
+                        && SelectionsEqual(mutation.Selection, desired)))
             {
                 AppliedSelections[group] = desired;
             }
         }
 
-        if (selections[FontChoiceGroup.Spectral]
-            != AppliedSelections.GetValueOrDefault(FontChoiceGroup.Spectral))
+        FontSelection appliedSpectralSelection = AppliedSelections.GetValueOrDefault(
+            FontChoiceGroup.Spectral)
+            ?? FontSelection.None;
+        if (!SelectionsEqual(previousSpectralSelection, appliedSpectralSelection))
         {
             SharedThemeFontControlPatch.ResetCachedTitleFont();
         }
@@ -536,9 +658,34 @@ internal static class SharedFontThemeManager
     private static FontMutation? PrepareMutation(
         ReplacementSpec spec,
         FontVariation variation,
-        string replacementFilename)
+        FontSelection selection)
     {
-        FontFile replacement;
+        Font? nativeFallback = null;
+        FontFile? replacement = null;
+        Font fallback;
+        bool useFallback;
+        if (selection.Mode == FontSelectionMode.NativeChineseFallback)
+        {
+            // Native Chinese + native English is composed per control, using
+            // the FontType supplied by the game's locale hook. Do not mutate
+            // this shared resource with one fixed fallback type.
+            return new FontMutation(
+                spec,
+                variation,
+                variation.BaseFont,
+                Replacement: null,
+                Fallback: null,
+                selection,
+                variation.BaselineOffset,
+                UseFallback: false,
+                OriginalFallbacks: null,
+                EffectiveOriginalFallbacks: null,
+                NativeFallback: null);
+        }
+
+        string replacementFilename = selection.Filename
+            ?? throw new InvalidOperationException(
+                $"Missing replacement filename for {spec.ChoiceGroup}.");
         try
         {
             replacement = LoadReplacement(replacementFilename);
@@ -547,21 +694,23 @@ internal static class SharedFontThemeManager
             CustomFontStorage.IsCustomSourceKey(replacementFilename))
         {
             // A user file can disappear or become unreadable between import
-            // and the next locale refresh. Do not let one bad slot prevent the
-            // other selected fonts from installing.
+            // and the next locale refresh. Do not let one bad slot prevent
+            // the other selected fonts from installing.
             GD.PrintErr(
                 $"[StS2ZhFont] Could not load custom font for {spec.ChoiceGroup}: "
                 + exception.Message);
             return null;
         }
 
-        bool useFallback = ShouldUseFallback(spec.ChoiceGroup, replacementFilename);
-        Font fallback = CreateFallbackFont(
+        useFallback = ShouldUseFallback(spec.ChoiceGroup, replacementFilename);
+        fallback = CreateFallbackFont(
             spec.ChoiceGroup,
             replacementFilename,
-            replacement,
+            replacement
+                ?? throw new InvalidOperationException(
+                    $"Could not load replacement for {spec.ChoiceGroup}."),
             useFallback);
-        Font? nativeFallback = useFallback
+        nativeFallback = useFallback
             ? FontManager.GetSubstituteFont(ChineseLanguageCode, spec.NativeFontType)
             : null;
         if (useFallback && nativeFallback is null)
@@ -577,7 +726,8 @@ internal static class SharedFontThemeManager
             variation.BaseFont,
             replacement,
             fallback,
-            replacementFilename,
+            selection,
+            variation.BaselineOffset,
             useFallback,
             useFallback ? CopyFallbacks(variation.Fallbacks) : null,
             useFallback ? CopyEffectiveFallbacks(variation) : null,
@@ -586,16 +736,30 @@ internal static class SharedFontThemeManager
 
     private static void ApplyMutation(FontMutation mutation)
     {
+        if (mutation.Selection.Mode == FontSelectionMode.NativeChineseFallback)
+        {
+            // The native selection is applied by the control-level locale
+            // patch, which knows whether the current slot is Regular, Bold or
+            // Italic. The shared resource must remain untouched.
+            return;
+        }
+
+        mutation.Target.BaselineOffset = mutation.OriginalBaselineOffset;
+
         if (mutation.UseFallback)
         {
             mutation.Target.Fallbacks = AddCustomFallback(
                 mutation.EffectiveOriginalFallbacks,
-                mutation.Fallback,
+                mutation.Fallback
+                    ?? throw new InvalidOperationException(
+                        $"Missing fallback for {mutation.Spec.ChoiceGroup}."),
                 mutation.NativeFallback);
         }
         else
         {
-            mutation.Target.BaseFont = mutation.Replacement;
+            mutation.Target.BaseFont = mutation.Replacement
+                ?? throw new InvalidOperationException(
+                    $"Missing replacement for {mutation.Spec.ChoiceGroup}.");
         }
 
         mutation.Target.EmitChanged();
@@ -605,16 +769,38 @@ internal static class SharedFontThemeManager
     {
         ActiveCustomFontIds.Clear();
         ActiveFallbackFontIds.Clear();
+        ActiveNativeEnglishFontIds.Clear();
         foreach (FontMutation mutation in Mutations)
         {
+            if (mutation.Selection.Mode == FontSelectionMode.NativeChineseFallback)
+            {
+                ActiveNativeEnglishFontIds.Add(mutation.Target.GetInstanceId());
+                continue;
+            }
+
             ActiveCustomFontIds.Add(mutation.Target.GetInstanceId());
-            ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
-            ActiveCustomFontIds.Add(mutation.Fallback.GetInstanceId());
+            if (mutation.Replacement is not null)
+            {
+                ActiveCustomFontIds.Add(mutation.Replacement.GetInstanceId());
+            }
+
+            if (mutation.Fallback is not null)
+            {
+                ActiveCustomFontIds.Add(mutation.Fallback.GetInstanceId());
+            }
+
             if (mutation.UseFallback)
             {
                 ActiveFallbackFontIds.Add(mutation.Target.GetInstanceId());
-                ActiveFallbackFontIds.Add(mutation.Replacement.GetInstanceId());
-                ActiveFallbackFontIds.Add(mutation.Fallback.GetInstanceId());
+                if (mutation.Replacement is not null)
+                {
+                    ActiveFallbackFontIds.Add(mutation.Replacement.GetInstanceId());
+                }
+
+                if (mutation.Fallback is not null)
+                {
+                    ActiveFallbackFontIds.Add(mutation.Fallback.GetInstanceId());
+                }
             }
         }
     }
@@ -622,9 +808,17 @@ internal static class SharedFontThemeManager
     private static void CaptureAppliedSelections()
     {
         AppliedSelections.Clear();
-        foreach ((FontChoiceGroup group, string? filename) in CaptureSelectedFilenames())
+        foreach ((FontChoiceGroup group, FontSelection selection)
+            in CaptureSelectedSelections())
         {
-            AppliedSelections[group] = filename;
+            if (selection.Mode == FontSelectionMode.None
+                || Mutations.Any(
+                    mutation => mutation.Spec.ChoiceGroup == group
+                        && !mutation.Spec.Optional
+                        && SelectionsEqual(mutation.Selection, selection)))
+            {
+                AppliedSelections[group] = selection;
+            }
         }
     }
 
@@ -737,6 +931,37 @@ internal static class SharedFontThemeManager
         _ => null,
     };
 
+    private static FontSelection ResolveSelection(ReplacementSpec spec) =>
+        ResolveSelection(
+            ResolveReplacementFilename(spec),
+            IsNativeChineseFallbackSelected(spec.ChoiceGroup));
+
+    private static FontSelection ResolveSelection(
+        string? replacementFilename,
+        bool useNativeChineseFallback)
+    {
+        if (replacementFilename is not null)
+        {
+            return new FontSelection(
+                FontSelectionMode.Replacement,
+                replacementFilename);
+        }
+
+        return useNativeChineseFallback
+            ? new FontSelection(FontSelectionMode.NativeChineseFallback, null)
+            : FontSelection.None;
+    }
+
+    private static bool IsNativeChineseFallbackSelected(FontChoiceGroup choiceGroup) =>
+        choiceGroup switch
+        {
+            FontChoiceGroup.KreonRegular => SelectedKreonRegularUsesNativeChineseFallback,
+            FontChoiceGroup.KreonBold => SelectedKreonBoldUsesNativeChineseFallback,
+            FontChoiceGroup.Bitter => SelectedBitterUsesNativeChineseFallback,
+            FontChoiceGroup.Spectral => SelectedSpectralUsesNativeChineseFallback,
+            _ => false,
+        };
+
     private static bool ShouldUseFallback(
         FontChoiceGroup choiceGroup,
         string replacementFilename)
@@ -801,12 +1026,15 @@ internal static class SharedFontThemeManager
             Mutations.Clear();
             ActiveCustomFontIds.Clear();
             ActiveFallbackFontIds.Clear();
+            ActiveNativeEnglishFontIds.Clear();
             installed = false;
             GD.Print("[StS2ZhFont] Restored original theme fonts.");
         }
 
         AppliedSelections.Clear();
         SharedThemeFontControlPatch.ResetCachedTitleFont();
+        SharedThemeFontControlPatch.ResetNativeChineseOverrides();
+        ClearNativeChineseWithNativeEnglishCache();
         ReleaseUnusedCustomFontCache();
         installAttempted = false;
     }
@@ -826,9 +1054,10 @@ internal static class SharedFontThemeManager
         // active. Never evict a custom font that is still referenced by one.
         foreach (FontMutation mutation in Mutations)
         {
-            if (CustomFontStorage.IsCustomSourceKey(mutation.ReplacementFilename))
+            string? filename = mutation.Selection.Filename;
+            if (filename is not null && CustomFontStorage.IsCustomSourceKey(filename))
             {
-                selectedCustomKeys.Add(mutation.ReplacementFilename);
+                selectedCustomKeys.Add(filename);
             }
         }
 
@@ -862,13 +1091,28 @@ internal static class SharedFontThemeManager
         FontType NativeFontType,
         bool Optional = false);
 
+    private enum FontSelectionMode
+    {
+        None,
+        Replacement,
+        NativeChineseFallback,
+    }
+
+    private sealed record FontSelection(
+        FontSelectionMode Mode,
+        string? Filename)
+    {
+        internal static FontSelection None { get; } = new(FontSelectionMode.None, null);
+    }
+
     private sealed record FontMutation(
         ReplacementSpec Spec,
         FontVariation Target,
         Font Original,
-        FontFile Replacement,
-        Font Fallback,
-        string ReplacementFilename,
+        FontFile? Replacement,
+        Font? Fallback,
+        FontSelection Selection,
+        float OriginalBaselineOffset,
         bool UseFallback,
         Godot.Collections.Array<Font>? OriginalFallbacks,
         Godot.Collections.Array<Font>? EffectiveOriginalFallbacks,
@@ -946,8 +1190,15 @@ internal static class SharedFontThemeManager
 
     private static void RestoreMutation(FontMutation mutation)
     {
+        if (mutation.Selection.Mode == FontSelectionMode.NativeChineseFallback)
+        {
+            return;
+        }
+
+        mutation.Target.BaselineOffset = mutation.OriginalBaselineOffset;
         if (mutation.UseFallback)
         {
+            mutation.Target.BaseFont = mutation.Original;
             mutation.Target.Fallbacks = mutation.OriginalFallbacks ?? new Godot.Collections.Array<Font>();
         }
         else
