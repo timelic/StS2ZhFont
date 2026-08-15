@@ -56,10 +56,8 @@ internal static class RichTextCjkSpacing
     {
         if (string.IsNullOrEmpty(text)
             || !StS2ZhFontConfig.EnableFontSpacingOptimization
-            || !string.Equals(
-                LocManager.Instance?.Language,
-                SharedFontThemeManager.ChineseLanguageCode,
-                StringComparison.OrdinalIgnoreCase)
+            || !SharedFontThemeManager.IsSupportedChineseLanguage(
+                LocManager.Instance?.Language)
             || !MayContainCjkBoundary(text))
         {
             return text;

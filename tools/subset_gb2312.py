@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Subset a font to the GB2312 character repertoire.
+"""Subset a font to the Simplified + Traditional Chinese UI repertoire.
 
-GB2312 consists of ASCII plus the characters represented by the two-byte
-0xA1..0xF7 / 0xA1..0xFE ranges. Building the set through Python's codec keeps
-the mapping limited to characters that are actually defined by GB2312 instead
-of accidentally including the larger GBK repertoire.
+The historical function name is retained because it is part of the build
+script's local API. The generated set now contains GB2312, Big5, and optional
+startup characters. This covers the game's zhs/zht UI while keeping the
+runtime resources much smaller than a full CJK Unicode block.
 """
 
 from __future__ import annotations
@@ -28,7 +28,23 @@ def gb2312_codepoints() -> set[int]:
     return codepoints
 
 
-def subset_font(input_path: Path, output_path: Path) -> None:
+def big5_codepoints() -> set[int]:
+    codepoints: set[int] = set()
+    for lead in range(0x81, 0x100):
+        for trail in (*range(0x40, 0x7F), *range(0xA1, 0x100)):
+            try:
+                character = bytes((lead, trail)).decode("big5")
+            except UnicodeDecodeError:
+                continue
+            codepoints.update(ord(value) for value in character)
+    return codepoints
+
+
+def subset_font(
+    input_path: Path,
+    output_path: Path,
+    extra_codepoints: set[int] | None = None,
+) -> None:
     options = subset.Options()
     options.layout_features = ["*"]
     options.name_IDs = ["*"]
@@ -41,13 +57,16 @@ def subset_font(input_path: Path, output_path: Path) -> None:
 
     font = subset.load_font(str(input_path), options)
     subsetter = subset.Subsetter(options=options)
-    codepoints = gb2312_codepoints()
+    codepoints = gb2312_codepoints() | big5_codepoints()
+    if extra_codepoints:
+        codepoints.update(extra_codepoints)
     subsetter.populate(unicodes=codepoints)
     subsetter.subset(font)
 
     # A glyph can have multiple Unicode aliases in the source cmap. FontTools
     # may retain such aliases when the glyph itself is needed by the subset;
-    # remove them explicitly so the output's cmap is GB2312-only.
+    # remove them explicitly so the output's cmap only contains the requested
+    # GB2312/Big5/startup codepoints.
     for table in font["cmap"].tables:
         if table.isUnicode():
             table.cmap = {

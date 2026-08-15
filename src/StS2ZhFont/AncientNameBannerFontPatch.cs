@@ -91,19 +91,16 @@ internal static class SharedThemeFontControlPatch
         if (!SharedFontThemeManager.IsInstalled)
         {
             string? language = LocManager.Instance?.Language;
-            if (string.Equals(
-                language,
-                SharedFontThemeManager.ChineseLanguageCode,
-                StringComparison.OrdinalIgnoreCase))
+            if (SharedFontThemeManager.IsSupportedChineseLanguage(language))
             {
-                SharedFontThemeManager.SynchronizeLanguage(
-                    SharedFontThemeManager.ChineseLanguageCode);
+                SharedFontThemeManager.SynchronizeLanguage(language!);
             }
         }
 
         if (!SharedFontThemeManager.IsInstalled)
         {
-            // The shared install failed, or this is not Simplified Chinese.
+            // The shared install failed, or this is not a supported Chinese
+            // locale.
             // Let the game perform its normal locale substitution.
             return true;
         }
@@ -226,18 +223,23 @@ internal static class SharedThemeFontControlPatch
         if (useFallback)
         {
             fallbacks.Add(replacement);
-            Font? nativeFallback = SharedFontThemeManager.GetNativeChineseFallback(FontType.Bold);
-            if (nativeFallback is not null)
-            {
-                fallbacks.Add(nativeFallback);
-            }
+        }
 
-            foreach (Font fallback in SharedFontThemeManager.CopyEffectiveFallbacks(baseFont))
+        // Directly replaced title fonts also need the current locale's native
+        // face for characters outside the bundled subset. Custom fonts keep
+        // the selected replacement first so the original Latin face remains
+        // the primary font.
+        Font? nativeFallback = SharedFontThemeManager.GetNativeChineseFallback(FontType.Bold);
+        if (nativeFallback is not null && !fallbacks.Contains(nativeFallback))
+        {
+            fallbacks.Add(nativeFallback);
+        }
+
+        foreach (Font fallback in SharedFontThemeManager.CopyEffectiveFallbacks(baseFont))
+        {
+            if (!fallbacks.Contains(fallback))
             {
-                if (!fallbacks.Contains(fallback))
-                {
-                    fallbacks.Add(fallback);
-                }
+                fallbacks.Add(fallback);
             }
         }
 

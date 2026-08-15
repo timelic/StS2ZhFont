@@ -3,6 +3,7 @@ using BaseLib.Config.UI;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.addons.mega_text;
+using System.Reflection;
 
 namespace StS2ZhFont;
 
@@ -51,6 +52,8 @@ internal enum CustomFontSlot
 
 internal sealed class StS2ZhFontConfig : SimpleModConfig
 {
+    private static StS2ZhFontConfig? instance;
+
     public static SpectralFontChoice SpectralFont { get; set; } = SpectralFontChoice.SiYuanYingSong;
 
     [ConfigVisibleIf(nameof(SpectralFont), SpectralFontChoice.Custom)]
@@ -102,6 +105,15 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
     public override void SetupConfigUI(Control optionContainer)
     {
+        if (SharedFontThemeManager.IsTraditionalChineseLanguage(
+                LocManager.Instance?.Language))
+        {
+            // Normalize before BaseLib reads the config property. This makes
+            // the persisted value and the visible selection agree immediately
+            // when the settings page is opened in Traditional Chinese.
+            NormalizeTraditionalChineseOptions();
+        }
+
         GenerateOptionsForAllProperties(optionContainer);
         AddFontSpacingOption(optionContainer);
         AddFontChangeWarning(optionContainer);
@@ -112,8 +124,24 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
     public StS2ZhFontConfig()
     {
+        instance = this;
         ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredOptions();
         OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
+    }
+
+    internal static void NormalizeTraditionalChineseOptions()
+    {
+        if (SpectralFont != SpectralFontChoice.SiYuanYingSong)
+        {
+            return;
+        }
+
+        // SiYuanYingSong is missing a substantial part of the game's
+        // Traditional Chinese vocabulary. Persist the safe replacement so the
+        // settings page and the active runtime selection stay in agreement.
+        SpectralFont = SpectralFontChoice.ChillJinShuSong;
+        instance?.Save();
+        GD.Print("[StS2ZhFont] Traditional Chinese does not support SiYuanYingSong; switched title font to ChillJinshuSong.");
     }
 
     private void AddFontSpacingOption(Control optionContainer)
@@ -198,4 +226,51 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     private string GetLocalizedText(string key) =>
         LocString.GetIfExists("settings_ui", $"{ModPrefix}{key}")?.GetFormattedText()
         ?? key;
+
+}
+
+/// <summary>
+/// BaseLib's settings dropdown is backed by a private list of enum items,
+/// rather than Godot's OptionButton. Filter the unsupported title font before
+/// BaseLib's _Ready method turns that list into visible controls.
+/// </summary>
+[HarmonyLib.HarmonyPatch(typeof(NConfigDropdown), "Initialize")]
+internal static class TraditionalChineseConfigDropdownPatch
+{
+    private static void Postfix(NConfigDropdown __instance, PropertyInfo property)
+    {
+        if (!SharedFontThemeManager.IsTraditionalChineseLanguage(
+                LocManager.Instance?.Language)
+            || property.Name != nameof(StS2ZhFontConfig.SpectralFont))
+        {
+            return;
+        }
+
+        FieldInfo? itemsField = typeof(NConfigDropdown).GetField(
+            "_items",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (itemsField is null)
+        {
+            GD.PrintErr(
+                "[StS2ZhFont] Could not filter the Traditional Chinese spectral font dropdown: BaseLib.NConfigDropdown._items was not found.");
+            return;
+        }
+
+        if (itemsField.GetValue(__instance) is not System.Collections.IList items)
+        {
+            GD.PrintErr(
+                "[StS2ZhFont] Could not filter the Traditional Chinese spectral font dropdown: BaseLib returned an unexpected item list.");
+            return;
+        }
+
+        for (int index = items.Count - 1; index >= 0; index--)
+        {
+            if (items[index] is NConfigDropdownItem.ItemData item
+                && item.Value is SpectralFontChoice choice
+                && choice == SpectralFontChoice.SiYuanYingSong)
+            {
+                items.RemoveAt(index);
+            }
+        }
+    }
 }

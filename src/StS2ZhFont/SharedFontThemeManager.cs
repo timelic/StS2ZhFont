@@ -14,7 +14,10 @@ namespace StS2ZhFont;
 /// </summary>
 internal static class SharedFontThemeManager
 {
-    internal const string ChineseLanguageCode = "zhs";
+    internal const string SimplifiedChineseLanguageCode = "zhs";
+    internal const string TraditionalChineseLanguageCode = "zht";
+    // Compatibility alias for code that refers to the default Chinese locale.
+    internal const string ChineseLanguageCode = SimplifiedChineseLanguageCode;
 
     private const int TargetMsdfPixelRange = 20;
     private const int TargetMsdfSize = 48;
@@ -109,14 +112,25 @@ internal static class SharedFontThemeManager
     private static bool appliedFontSpacingOptimization;
     private static bool installAttempted;
     private static bool installed;
+    private static string? activeChineseLanguageCode;
 
     internal static bool IsInstalled => installed;
+
+    internal static string ActiveChineseLanguageCode =>
+        activeChineseLanguageCode ?? SimplifiedChineseLanguageCode;
+
+    internal static bool IsSupportedChineseLanguage(string? language) =>
+        string.Equals(language, SimplifiedChineseLanguageCode, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(language, TraditionalChineseLanguageCode, StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsTraditionalChineseLanguage(string? language) =>
+        string.Equals(language, TraditionalChineseLanguageCode, StringComparison.OrdinalIgnoreCase);
 
     internal static FontFile? GetLoadedReplacement(string filename) =>
         LoadedFonts.TryGetValue(filename, out FontFile? replacement) ? replacement : null;
 
     internal static Font? GetNativeChineseFallback(FontType fontType) =>
-        FontManager.GetSubstituteFont(ChineseLanguageCode, fontType);
+        FontManager.GetSubstituteFont(ActiveChineseLanguageCode, fontType);
 
     internal static bool UsesCustomReplacement(Font? font)
     {
@@ -289,12 +303,33 @@ internal static class SharedFontThemeManager
             hasAppliedFontSpacingOptimization = true;
         }
 
-        if (string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsSupportedChineseLanguage(language))
         {
+            if (IsTraditionalChineseLanguage(language))
+            {
+                StS2ZhFontConfig.NormalizeTraditionalChineseOptions();
+            }
+
+            string normalizedLanguage = IsTraditionalChineseLanguage(language)
+                ? TraditionalChineseLanguageCode
+                : SimplifiedChineseLanguageCode;
+            if (!string.Equals(
+                    activeChineseLanguageCode,
+                    normalizedLanguage,
+                    StringComparison.OrdinalIgnoreCase)
+                && (installed || installAttempted))
+            {
+                // Native fallback resources and hybrid-font caches are locale
+                // specific, so rebuild them for an in-process zhs/zht switch.
+                RestoreOriginals();
+            }
+
+            activeChineseLanguageCode = normalizedLanguage;
             InstallForChinese();
         }
         else
         {
+            activeChineseLanguageCode = null;
             RestoreOriginals();
         }
     }
@@ -389,10 +424,33 @@ internal static class SharedFontThemeManager
         bool spacingChanged = UpdateFontSpacingOptimizationState();
         RefreshLoadedFontRendering();
         string language = LocManager.Instance?.Language ?? string.Empty;
-        if (!string.Equals(language, ChineseLanguageCode, StringComparison.OrdinalIgnoreCase))
+        if (IsTraditionalChineseLanguage(language))
         {
+            // Config reloads (including BaseLib's Restore Defaults action) can
+            // restore the Simplified-only enum value without a locale change.
+            // Normalize it before capturing selections or refreshing fonts.
+            StS2ZhFontConfig.NormalizeTraditionalChineseOptions();
+        }
+
+        if (!IsSupportedChineseLanguage(language))
+        {
+            activeChineseLanguageCode = null;
             RestoreOriginals();
             RefreshSpacingIfNeeded(spacingChanged);
+            return;
+        }
+
+        string normalizedLanguage = IsTraditionalChineseLanguage(language)
+            ? TraditionalChineseLanguageCode
+            : SimplifiedChineseLanguageCode;
+        if (!string.Equals(
+                activeChineseLanguageCode,
+                normalizedLanguage,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            SynchronizeLanguage(language);
+            RefreshLocaleFontOverrides();
+            RefreshSpacingIfNeeded(true);
             return;
         }
 
@@ -710,10 +768,8 @@ internal static class SharedFontThemeManager
                 ?? throw new InvalidOperationException(
                     $"Could not load replacement for {spec.ChoiceGroup}."),
             useFallback);
-        nativeFallback = useFallback
-            ? FontManager.GetSubstituteFont(ChineseLanguageCode, spec.NativeFontType)
-            : null;
-        if (useFallback && nativeFallback is null)
+        nativeFallback = GetNativeChineseFallback(spec.NativeFontType);
+        if (nativeFallback is null)
         {
             GD.PrintErr(
                 $"[StS2ZhFont] Native Chinese fallback for {spec.ChoiceGroup} "
@@ -729,8 +785,8 @@ internal static class SharedFontThemeManager
             selection,
             variation.BaselineOffset,
             useFallback,
-            useFallback ? CopyFallbacks(variation.Fallbacks) : null,
-            useFallback ? CopyEffectiveFallbacks(variation) : null,
+            CopyFallbacks(variation.Fallbacks),
+            CopyEffectiveFallbacks(variation),
             nativeFallback);
     }
 
@@ -760,6 +816,13 @@ internal static class SharedFontThemeManager
             mutation.Target.BaseFont = mutation.Replacement
                 ?? throw new InvalidOperationException(
                     $"Missing replacement for {mutation.Spec.ChoiceGroup}.");
+
+            // Direct replacement families should still fall back to the
+            // current game's native Chinese face for future or third-party
+            // characters outside the bundled subset.
+            mutation.Target.Fallbacks = AddNativeFallback(
+                mutation.EffectiveOriginalFallbacks,
+                mutation.NativeFallback);
         }
 
         mutation.Target.EmitChanged();
@@ -1188,6 +1251,30 @@ internal static class SharedFontThemeManager
         return fallbacks;
     }
 
+    private static Godot.Collections.Array<Font> AddNativeFallback(
+        Godot.Collections.Array<Font>? originalFallbacks,
+        Font? nativeFallback)
+    {
+        Godot.Collections.Array<Font> fallbacks = new();
+        if (nativeFallback is not null)
+        {
+            fallbacks.Add(nativeFallback);
+        }
+
+        if (originalFallbacks is not null)
+        {
+            foreach (Font fallback in originalFallbacks)
+            {
+                if (!fallbacks.Contains(fallback))
+                {
+                    fallbacks.Add(fallback);
+                }
+            }
+        }
+
+        return fallbacks;
+    }
+
     private static void RestoreMutation(FontMutation mutation)
     {
         if (mutation.Selection.Mode == FontSelectionMode.NativeChineseFallback)
@@ -1204,6 +1291,8 @@ internal static class SharedFontThemeManager
         else
         {
             mutation.Target.BaseFont = mutation.Original;
+            mutation.Target.Fallbacks = mutation.OriginalFallbacks
+                ?? new Godot.Collections.Array<Font>();
         }
 
         mutation.Target.EmitChanged();

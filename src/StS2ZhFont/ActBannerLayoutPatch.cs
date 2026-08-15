@@ -1,5 +1,6 @@
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes;
 
 namespace StS2ZhFont;
@@ -16,6 +17,12 @@ internal static class ActBannerLayoutPatch
 
     private static void Postfix(NActBanner __instance)
     {
+        if (!SharedFontThemeManager.IsSupportedChineseLanguage(
+                LocManager.Instance?.Language))
+        {
+            return;
+        }
+
         Control actName = __instance.GetNode<Control>("ActName");
         actName.Position += Vector2.Down * ActNameVerticalOffset;
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Steam Workshop-ready StS2ZhFont package.
 
-The runtime fonts are subset to the GB2312 repertoire where appropriate and
+The runtime fonts are subset to the GB2312 + Big5 Chinese UI repertoire where appropriate and
 converted to WOFF before being prebaked into Godot FontFile resources. Kreon
 remains the primary face while the selected CJK face is supplied through
 Godot's native fallback chain, so no composite font is needed in the Release
@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "src" / "StS2ZhFont" / "StS2ZhFont.csproj"
 SPACING_SCRIPT = ROOT / "tools" / "add_font_spacing.py"
+STARTUP_CHARS = ROOT / "tools" / "font_prerender" / "startup_chars.txt"
 FONT_OUTPUT = ROOT / "fonts" / "release"
 RELEASE_DIRECTORY = ROOT / "release" / "StS2ZhFont"
 WORKSHOP_DIRECTORY = ROOT / "workshop" / "StS2ZhFont"
@@ -118,6 +119,12 @@ def build_gb2312_fonts() -> None:
     """Create the cropped runtime sources used by the Workshop package."""
     from subset_gb2312 import subset_font
 
+    startup_codepoints = {
+        ord(character)
+        for character in STARTUP_CHARS.read_text(encoding="utf-8")
+        if character not in "\r\n\t"
+    }
+
     for source, destination in (
         (
             ROOT / "fonts" / "generated" / "SweiSpringCJKsc-SemiBold-Spaced.ttf",
@@ -138,7 +145,7 @@ def build_gb2312_fonts() -> None:
     ):
         if not source.is_file():
             raise SystemExit(f"Required font is missing: {source}")
-        subset_font(source, destination)
+        subset_font(source, destination, startup_codepoints)
 
 
 def build_mod() -> None:
