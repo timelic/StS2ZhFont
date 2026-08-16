@@ -26,6 +26,15 @@ internal static class CustomFontStorage
 
     internal static void OpenPicker(CustomFontSlot slot, ModConfig config)
     {
+        FontApplicationLoading.Run(
+            FontApplicationLoading.GetLocalizedText(
+                "STS2ZHFONT-CUSTOM_FONT_DIALOG_LOADING.title",
+                "Opening font picker"),
+            () => OpenPickerCore(slot, config));
+    }
+
+    private static void OpenPickerCore(CustomFontSlot slot, ModConfig config)
+    {
         SceneTree? tree = Engine.GetMainLoop() as SceneTree;
         if (tree?.Root is null)
         {
@@ -71,38 +80,96 @@ internal static class CustomFontStorage
         {
             CloseDialog();
 
-            string storedFilename;
-            try
-            {
-                storedFilename = Import(selectedPath);
-            }
-            catch (Exception exception)
-            {
-                ModConfig.ModConfigLogger.Error(
-                    $"[StS2ZhFont] Could not import the selected font: {exception.Message}");
-                Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
-                return;
-            }
-
-            try
-            {
-                SetSelectedFont(slot, storedFilename);
-                config.Save();
-                config.ConfigReloaded();
-            }
-            catch (Exception exception)
-            {
-                // The file and config value are already persisted at this
-                // point. Report a runtime refresh failure accurately instead
-                // of mislabeling it as an import/validation error.
-                ModConfig.ModConfigLogger.Error(
-                    "[StS2ZhFont] Font imported and saved, but the live font "
-                    + $"refresh failed: {exception.Message}");
-                Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
-            }
+            QueueImportAndApply(slot, selectedPath, config);
         };
 
         PopupDialog(tree, dialog);
+    }
+
+    private static void QueueImportAndApply(
+        CustomFontSlot slot,
+        string selectedPath,
+        ModConfig config)
+    {
+        string? storedFilename = null;
+        bool failed = false;
+
+        FontApplicationLoading.RunStages(new[]
+        {
+            (
+                FontApplicationLoading.GetLocalizedText(
+                    "STS2ZHFONT-CUSTOM_FONT_READING.title",
+                    "Reading font file"),
+                (Action)(() =>
+                {
+                    try
+                    {
+                        storedFilename = Import(selectedPath);
+                    }
+                    catch (Exception exception)
+                    {
+                        failed = true;
+                        ModConfig.ModConfigLogger.Error(
+                            $"[StS2ZhFont] Could not import the selected font: {exception.Message}");
+                        Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
+                    }
+                })),
+            (
+                FontApplicationLoading.GetLocalizedText(
+                    "STS2ZHFONT-CUSTOM_FONT_SAVING.title",
+                    "Saving font settings"),
+                (Action)(() =>
+                {
+                    if (failed || storedFilename is null)
+                        return;
+
+                    try
+                    {
+                        SetSelectedFont(slot, storedFilename);
+                        config.Save();
+                    }
+                    catch (Exception exception)
+                    {
+                        failed = true;
+                        ReportApplyFailure(exception);
+                    }
+                })),
+            (
+                FontApplicationLoading.GetLocalizedText(
+                    "STS2ZHFONT-CUSTOM_FONT_APPLYING.title",
+                    "Applying custom font"),
+                (Action)(() =>
+                {
+                    if (failed || storedFilename is null)
+                        return;
+
+                    try
+                    {
+                        config.ConfigReloaded();
+                    }
+                    catch (Exception exception)
+                    {
+                        failed = true;
+                        ReportApplyFailure(exception);
+                    }
+                })),
+            (
+                FontApplicationLoading.GetLocalizedText(
+                    "STS2ZHFONT-CUSTOM_FONT_REFRESHING.title",
+                    "Refreshing interface"),
+                (Action)(static () => { })),
+        });
+    }
+
+    private static void ReportApplyFailure(Exception exception)
+    {
+        // The file and config value may already be persisted at this point.
+        // Report a runtime refresh failure accurately instead of mislabeling
+        // it as an import/validation error.
+        ModConfig.ModConfigLogger.Error(
+            "[StS2ZhFont] Font imported and saved, but the live font "
+            + $"refresh failed: {exception.Message}");
+        Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
     }
 
     private static void PopupDialog(SceneTree tree, FileDialog dialog)

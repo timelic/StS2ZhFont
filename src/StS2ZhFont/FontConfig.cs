@@ -133,8 +133,30 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     {
         instance = this;
         OnConfigReloaded += NormalizeLegacyNativeEnglishOptions;
-        ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredOptions();
-        OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
+        ConfigChanged += (_, _) => ShowFontRefreshLoading();
+        OnConfigReloaded += ShowFontRefreshLoading;
+    }
+
+    private static void ShowFontRefreshLoading()
+    {
+        FontApplicationLoading.RunStages(new[]
+        {
+            (
+                FontApplicationLoading.GetLocalizedText(
+                    "STS2ZHFONT-FONT_APPLYING.title",
+                    "Applying font, please wait"),
+                (Action)(static () => { })),
+            (
+                FontApplicationLoading.GetLocalizedText(
+                    "STS2ZHFONT-FONT_LOADING.title",
+                    "Loading font resources"),
+                (Action)SharedFontThemeManager.RefreshConfiguredOptions),
+            (
+                FontApplicationLoading.GetLocalizedText(
+                    "STS2ZHFONT-FONT_REFRESHING.title",
+                    "Refreshing interface"),
+                (Action)(static () => { })),
+        });
     }
 
     internal static void NormalizeLegacyNativeEnglishOptions()
@@ -230,34 +252,49 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
         CustomFontSlot slot,
         ModConfig config)
     {
-        MegaRichTextLabel fontNameLabel = CreateRawLabelControl(
-            GetCustomFontName(slot) ?? string.Empty,
-            24);
-        fontNameLabel.Name = "CustomFontName";
-        fontNameLabel.CustomMinimumSize = new Vector2(0, 64);
-        fontNameLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        fontNameLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        fontNameLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        fontNameLabel.HorizontalAlignment = HorizontalAlignment.Left;
-        fontNameLabel.VerticalAlignment = VerticalAlignment.Center;
-
         NConfigButton button = CreateRawButtonControl(
-            GetLocalizedText("SELECT_FONT_FILE"),
+            GetLabelText("SelectFontFile"),
             () => CustomFontStorage.OpenPicker(slot, config));
         button.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 
-        HBoxContainer selector = new()
+        HBoxContainer buttonLine = new()
         {
-            Name = "CustomFontSelector",
+            Name = "CustomFontButtonLine",
             CustomMinimumSize = new Vector2(0, 64),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        selector.AddThemeConstantOverride("separation", 16);
+        Control buttonSpacer = new()
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        buttonLine.AddChild(buttonSpacer);
+        buttonLine.AddChild(button);
+
+        MegaRichTextLabel fontNameLabel = CreateRawLabelControl(
+            GetCustomFontName(slot) ?? string.Empty,
+            24);
+        fontNameLabel.Name = "CustomFontName";
+        fontNameLabel.CustomMinimumSize = new Vector2(0, 32);
+        fontNameLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        fontNameLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        fontNameLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        fontNameLabel.HorizontalAlignment = HorizontalAlignment.Right;
+        fontNameLabel.VerticalAlignment = VerticalAlignment.Center;
+
+        VBoxContainer selector = new()
+        {
+            Name = "CustomFontSelector",
+            CustomMinimumSize = new Vector2(0, 104),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        selector.AddChild(buttonLine);
         selector.AddChild(fontNameLabel);
-        selector.AddChild(button);
 
         Action updateFontName = () =>
         {
@@ -273,11 +310,13 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
         fontNameLabel.TreeExiting += RemoveFontNameHandler;
 
-        return new NConfigOptionRow(
+        NConfigOptionRow row = new(
             ModPrefix,
             rowLabelKey,
             CreateRawLabelControl(GetLabelText(rowLabelKey), 28),
             selector);
+        selector.CustomMinimumSize = new Vector2(0, 104);
+        return row;
     }
 
     private static string? GetCustomFontName(CustomFontSlot slot) => slot switch
@@ -303,7 +342,8 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
         customFontWarningControl = CreateFullWidthWarning(
             "CUSTOM_FONT_LAYOUT_WARNING",
-            "CustomFontLayoutWarning");
+            "CustomFontLayoutWarning",
+            includeTitle: false);
         optionContainer.AddChild(customFontWarningControl);
 
         customFontWarningChangedHandler = (_, _) => UpdateCustomFontWarningVisibility();
