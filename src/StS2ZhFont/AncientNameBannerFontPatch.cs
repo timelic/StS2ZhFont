@@ -15,7 +15,6 @@ namespace StS2ZhFont;
 [HarmonyPatch(typeof(FontControlUtils), nameof(FontControlUtils.ApplyLocaleFontSubstitution))]
 internal static class SharedThemeFontControlPatch
 {
-    private const float BaselineOffset = -0.40f;
     private const int DefaultAutoSizeMaxFont = 100;
 
     private static FontVariation? titleFont;
@@ -240,9 +239,10 @@ internal static class SharedThemeFontControlPatch
             return true;
         }
 
-        float baselineOffset = StS2ZhFontConfig.EnableUiLayoutAdaptiveOptimization
-            ? BaselineOffset
-            : 0f;
+        // Ancient-name layout corrections are applied to Title.Position by
+        // AncientNameBannerLayoutPatch, per banner animation state. Do not
+        // shift the font baseline here; that would affect both states.
+        const float baselineOffset = 0f;
         if (titleFont is null
             || titleFont.BaseFont != baseFont
             || titleFont.BaselineOffset != baselineOffset)
