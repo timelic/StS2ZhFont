@@ -192,6 +192,28 @@ internal static class CustomFontStorage
         return path!;
     }
 
+    internal static string? GetFontName(string storedFilename)
+    {
+        if (!TryGetStoredPath(storedFilename, out string? path))
+            return null;
+
+        try
+        {
+            FontFile font = new();
+            if (font.LoadDynamicFont(path!) != Error.Ok)
+                return null;
+
+            string name = font.GetFontName();
+            return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        }
+        catch
+        {
+            // The settings page should remain usable even if a font's name
+            // table cannot be read, while the font itself may still work.
+            return null;
+        }
+    }
+
     private static string Import(string sourcePath)
     {
         string fullSourcePath = Path.GetFullPath(sourcePath);

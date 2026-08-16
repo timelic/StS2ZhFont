@@ -121,6 +121,7 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
         NormalizeLegacyNativeEnglishOptions();
 
         GenerateOptionsForAllProperties(optionContainer);
+        optionContainer.AddChild(CreateDividerControl());
         AddFontSpacingOption(optionContainer);
         AddFontChangeWarning(optionContainer);
         AddCustomFontWarning(optionContainer);
@@ -196,6 +197,97 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
                 $"Could not find {nameof(EnableFontSpacingOptimization)}.");
         optionContainer.AddChild(CreateToggleOption(property));
     }
+
+    internal static bool TryCreateCustomFontButtonRow(
+        SimpleModConfig config,
+        MethodInfo method,
+        out NConfigOptionRow? row)
+    {
+        row = null;
+        if (config is not StS2ZhFontConfig fontConfig)
+            return false;
+
+        CustomFontSlot? slot = method.Name switch
+        {
+            nameof(SelectSpectralCustomFont) => CustomFontSlot.Spectral,
+            nameof(SelectKreonRegularCustomFont) => CustomFontSlot.KreonRegular,
+            nameof(SelectKreonBoldCustomFont) => CustomFontSlot.KreonBold,
+            nameof(SelectBitterCustomFont) => CustomFontSlot.Bitter,
+            _ => null,
+        };
+        if (slot is null)
+            return false;
+
+        row = fontConfig.CreateCustomFontButtonRow(
+            method.Name,
+            slot.Value,
+            config);
+        return true;
+    }
+
+    private NConfigOptionRow CreateCustomFontButtonRow(
+        string rowLabelKey,
+        CustomFontSlot slot,
+        ModConfig config)
+    {
+        MegaRichTextLabel fontNameLabel = CreateRawLabelControl(
+            GetCustomFontName(slot) ?? string.Empty,
+            24);
+        fontNameLabel.Name = "CustomFontName";
+        fontNameLabel.CustomMinimumSize = new Vector2(0, 64);
+        fontNameLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        fontNameLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        fontNameLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        fontNameLabel.HorizontalAlignment = HorizontalAlignment.Left;
+        fontNameLabel.VerticalAlignment = VerticalAlignment.Center;
+
+        NConfigButton button = CreateRawButtonControl(
+            GetLocalizedText("SELECT_FONT_FILE"),
+            () => CustomFontStorage.OpenPicker(slot, config));
+        button.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+
+        HBoxContainer selector = new()
+        {
+            Name = "CustomFontSelector",
+            CustomMinimumSize = new Vector2(0, 64),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        selector.AddThemeConstantOverride("separation", 16);
+        selector.AddChild(fontNameLabel);
+        selector.AddChild(button);
+
+        Action updateFontName = () =>
+        {
+            if (GodotObject.IsInstanceValid(fontNameLabel))
+                fontNameLabel.Text = GetCustomFontName(slot) ?? string.Empty;
+        };
+        config.OnConfigReloaded += updateFontName;
+        void RemoveFontNameHandler()
+        {
+            config.OnConfigReloaded -= updateFontName;
+            fontNameLabel.TreeExiting -= RemoveFontNameHandler;
+        }
+
+        fontNameLabel.TreeExiting += RemoveFontNameHandler;
+
+        return new NConfigOptionRow(
+            ModPrefix,
+            rowLabelKey,
+            CreateRawLabelControl(GetLabelText(rowLabelKey), 28),
+            selector);
+    }
+
+    private static string? GetCustomFontName(CustomFontSlot slot) => slot switch
+    {
+        CustomFontSlot.Spectral => CustomFontStorage.GetFontName(SpectralCustomFont),
+        CustomFontSlot.KreonRegular => CustomFontStorage.GetFontName(KreonRegularCustomFont),
+        CustomFontSlot.KreonBold => CustomFontStorage.GetFontName(KreonBoldCustomFont),
+        CustomFontSlot.Bitter => CustomFontStorage.GetFontName(BitterCustomFont),
+        _ => null,
+    };
 
     private void AddFontChangeWarning(Control optionContainer)
     {
@@ -332,5 +424,26 @@ internal static class FontConfigDropdownPatch
                 items.RemoveAt(index);
             }
         }
+    }
+}
+
+[HarmonyLib.HarmonyPatch(typeof(SimpleModConfig), "GenerateButtonRowFromMethod")]
+internal static class FontConfigCustomButtonRowPatch
+{
+    private static bool Prefix(
+        SimpleModConfig __instance,
+        MethodInfo method,
+        ref NConfigOptionRow __result)
+    {
+        if (!StS2ZhFontConfig.TryCreateCustomFontButtonRow(
+                __instance,
+                method,
+                out NConfigOptionRow? row))
+        {
+            return true;
+        }
+
+        __result = row!;
+        return false;
     }
 }
