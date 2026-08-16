@@ -8,7 +8,7 @@
 
 让《杀戮尖塔 2》的简体中文和繁体中文界面保留原有的英文字体风格。
 
-本 Mod 不会把所有中文统一替换为同一套字体：内置替换和自定义字体会沿用游戏共享主题的英文字体家族；“原生中文字体+原生英文字体”则遵循游戏控件本身传入的字体类型。Kreon Regular 菜单、Kreon Bold 数值，Spectral 风格展示文字，以及 Bitter 风格文本会使用各自匹配的中文字体；等宽的 Source Code Pro 则维持游戏原样。
+本 Mod 不会把所有中文统一替换为同一套字体：内置替换和自定义字体会按游戏共享主题的英文字体家族匹配。设置页默认保留原生英文字母、数字和符号，并可关闭该行为。Kreon Regular 菜单、Kreon Bold 数值，Spectral 风格展示文字，以及 Bitter 风格文本会使用各自匹配的中文字体；等宽的 Source Code Pro 则维持游戏原样。
 
 同时，Mod 会为中文字体启用 MSDF 渲染，让高分辨率下的笔画更清晰锐利。用户也可以为每个字体角色导入自己的 TTF、OTF、WOFF 或 WOFF2 文件；字体会保存在本机用户数据目录中，不会随 Mod 上传。
 
@@ -17,7 +17,7 @@
 - 支持简体中文（`zhs`）和繁体中文（`zht`），仅影响字体渲染，不修改文本、数值或玩法。
 - 内置替换和自定义字体按原英文字体风格分别匹配中文；原生组合模式按游戏控件的字体类型选择中文，而不是全局粗暴替换。
 - 支持语言切换，并在切换离开简繁中文时恢复游戏原始字体。繁中不显示司源赢宋；旧配置会自动改为寒蝉锦书宋。
-- 依赖 BaseLib；可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体，也可以为每一类导入自定义字体、暂时恢复游戏默认字体，或选择“原生中文字体+原生英文字体”（保留游戏英文字体并把原生中文字体接入 fallback），并开关 MSDF 字体显示优化和中西文边界窄空格优化。选择自定义字体时，设置页会提示字体基线、行高和宽度差异可能造成的排版变化。`affects_gameplay` 为 `false`。
+- 依赖 BaseLib；可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体，也可以为每一类导入自定义字体、暂时恢复游戏默认字体，并开关原生英文字体字符保留、MSDF 字体显示优化和中西文边界窄空格优化。选择自定义字体时，设置页会提示字体基线、行高和宽度差异可能造成的排版变化。`affects_gameplay` 为 `false`。
 
 ### 兼容性与说明
 
@@ -40,7 +40,7 @@ MSDF rendering for sharper high-resolution text.
 - Visual-only: no gameplay or text changes.
 - Supports Simplified Chinese (`zhs`) and Traditional Chinese (`zht`).
 - Requires BaseLib for the in-game font settings: independent title, interface/number, and body-italic font choices, per-family custom font import and default-font fallback, plus MSDF rendering and font-spacing toggles.
-- The “Native Chinese + native English” option keeps each control's original English BaseFont and adds the game's native Chinese face selected by that control's `FontType`; the separate game-default option remains fully vanilla. SiYuanYingSong is removed from Traditional Chinese settings and old selections are migrated to ChillJinshuSong.
+- The native-English-character toggle is enabled by default. It keeps each control's original English BaseFont while adding the selected Chinese face as a fallback; when disabled, the selected font directly replaces the shared family. With a game-default selection, enabling it composes native English with the game's native Chinese fallback. SiYuanYingSong is removed from Traditional Chinese settings and old selections are migrated to ChillJinshuSong.
 - Custom fonts are copied to the local user-data directory and are not included in the Workshop upload. Different font metrics may affect baselines, line wrapping, or clipping.
 - Do not enable alongside another Chinese font replacement Mod.
 
@@ -54,7 +54,7 @@ full notices and licences.
 `v1.0`
 
 - 六份内置字体均以预烘焙 `FontFile` 嵌入 PCK，不再单独携带 TTF/WOFF，大幅减少 Mod 体积。
-- “原生中文字体+原生英文字体”紧随“原生字体”显示，便于恢复或选择原生混合字体。
+- 默认开启“数字、字母和符号使用原生英文字体”，并移除各字体下拉框中的重复原生中英混合选项。
 
 `v0.3.1`
 

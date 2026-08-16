@@ -82,6 +82,8 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     private static void SelectBitterCustomFont(ModConfig config) =>
         CustomFontStorage.OpenPicker(CustomFontSlot.Bitter, config);
 
+    public static bool UseNativeEnglishCharacters { get; set; } = true;
+
     public static bool EnableMsdfOptimization { get; set; } = true;
 
     public static bool EnableUiLayoutAdaptiveOptimization { get; set; } = true;
@@ -116,6 +118,8 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
             NormalizeTraditionalChineseOptions();
         }
 
+        NormalizeLegacyNativeEnglishOptions();
+
         GenerateOptionsForAllProperties(optionContainer);
         AddFontSpacingOption(optionContainer);
         AddFontChangeWarning(optionContainer);
@@ -127,8 +131,46 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     public StS2ZhFontConfig()
     {
         instance = this;
+        OnConfigReloaded += NormalizeLegacyNativeEnglishOptions;
         ConfigChanged += (_, _) => SharedFontThemeManager.RefreshConfiguredOptions();
         OnConfigReloaded += SharedFontThemeManager.RefreshConfiguredOptions;
+    }
+
+    internal static void NormalizeLegacyNativeEnglishOptions()
+    {
+        bool migrated = false;
+        if ((int)SpectralFont == 1)
+        {
+            SpectralFont = SpectralFontChoice.GameDefault;
+            migrated = true;
+        }
+
+        if ((int)KreonRegularFont == 1)
+        {
+            KreonRegularFont = KreonRegularFontChoice.GameDefault;
+            migrated = true;
+        }
+
+        if ((int)KreonBoldFont == 1)
+        {
+            KreonBoldFont = KreonBoldFontChoice.GameDefault;
+            migrated = true;
+        }
+
+        if ((int)BitterFont == 1)
+        {
+            BitterFont = BitterFontChoice.GameDefault;
+            migrated = true;
+        }
+
+        if (!migrated)
+        {
+            return;
+        }
+
+        UseNativeEnglishCharacters = true;
+        instance?.Save();
+        GD.Print("[StS2ZhFont] Migrated the legacy native-Chinese/native-English font selections to the global option.");
     }
 
     internal static void NormalizeTraditionalChineseOptions()
@@ -233,17 +275,19 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
 
 /// <summary>
 /// BaseLib's settings dropdown is backed by a private list of enum items,
-/// rather than Godot's OptionButton. Filter the unsupported title font before
-/// BaseLib's _Ready method turns that list into visible controls.
+/// rather than Godot's OptionButton. Filter the legacy per-family native
+/// English option before BaseLib turns that list into visible controls.
 /// </summary>
 [HarmonyLib.HarmonyPatch(typeof(NConfigDropdown), "Initialize")]
-internal static class TraditionalChineseConfigDropdownPatch
+internal static class FontConfigDropdownPatch
 {
     private static void Postfix(NConfigDropdown __instance, PropertyInfo property)
     {
-        if (!SharedFontThemeManager.IsTraditionalChineseLanguage(
-                LocManager.Instance?.Language)
-            || property.Name != nameof(StS2ZhFontConfig.SpectralFont))
+        if (property.Name is not (
+                nameof(StS2ZhFontConfig.SpectralFont)
+                or nameof(StS2ZhFontConfig.KreonRegularFont)
+                or nameof(StS2ZhFontConfig.KreonBoldFont)
+                or nameof(StS2ZhFontConfig.BitterFont)))
         {
             return;
         }
@@ -254,21 +298,35 @@ internal static class TraditionalChineseConfigDropdownPatch
         if (itemsField is null)
         {
             GD.PrintErr(
-                "[StS2ZhFont] Could not filter the Traditional Chinese spectral font dropdown: BaseLib.NConfigDropdown._items was not found.");
+                "[StS2ZhFont] Could not filter the font dropdown: BaseLib.NConfigDropdown._items was not found.");
             return;
         }
 
         if (itemsField.GetValue(__instance) is not System.Collections.IList items)
         {
             GD.PrintErr(
-                "[StS2ZhFont] Could not filter the Traditional Chinese spectral font dropdown: BaseLib returned an unexpected item list.");
+                "[StS2ZhFont] Could not filter the font dropdown: BaseLib returned an unexpected item list.");
             return;
         }
 
         for (int index = items.Count - 1; index >= 0; index--)
         {
-            if (items[index] is NConfigDropdownItem.ItemData item
-                && item.Value is SpectralFontChoice choice
+            if (items[index] is not NConfigDropdownItem.ItemData item)
+            {
+                continue;
+            }
+
+            if (item.Value is Enum enumValue
+                && enumValue.ToString() == "NativeChineseWithNativeEnglish")
+            {
+                items.RemoveAt(index);
+                continue;
+            }
+
+            if (item.Value is SpectralFontChoice choice
+                && SharedFontThemeManager.IsTraditionalChineseLanguage(
+                    LocManager.Instance?.Language)
+                && property.Name == nameof(StS2ZhFontConfig.SpectralFont)
                 && choice == SpectralFontChoice.SiYuanYingSong)
             {
                 items.RemoveAt(index);

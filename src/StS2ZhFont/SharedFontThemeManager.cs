@@ -300,8 +300,9 @@ internal static class SharedFontThemeManager
     };
 
     internal static bool SelectedSpectralUsesNativeChineseFallback =>
-        StS2ZhFontConfig.SpectralFont
-        == SpectralFontChoice.NativeChineseWithNativeEnglish;
+        StS2ZhFontConfig.UseNativeEnglishCharacters
+        || StS2ZhFontConfig.SpectralFont
+            == SpectralFontChoice.NativeChineseWithNativeEnglish;
 
     private static string? SelectedKreonRegularReplacementFilename => StS2ZhFontConfig.KreonRegularFont switch
     {
@@ -315,8 +316,9 @@ internal static class SharedFontThemeManager
     };
 
     private static bool SelectedKreonRegularUsesNativeChineseFallback =>
-        StS2ZhFontConfig.KreonRegularFont
-        == KreonRegularFontChoice.NativeChineseWithNativeEnglish;
+        StS2ZhFontConfig.UseNativeEnglishCharacters
+        || StS2ZhFontConfig.KreonRegularFont
+            == KreonRegularFontChoice.NativeChineseWithNativeEnglish;
 
     private static string? SelectedKreonBoldReplacementFilename => StS2ZhFontConfig.KreonBoldFont switch
     {
@@ -329,8 +331,9 @@ internal static class SharedFontThemeManager
     };
 
     private static bool SelectedKreonBoldUsesNativeChineseFallback =>
-        StS2ZhFontConfig.KreonBoldFont
-        == KreonBoldFontChoice.NativeChineseWithNativeEnglish;
+        StS2ZhFontConfig.UseNativeEnglishCharacters
+        || StS2ZhFontConfig.KreonBoldFont
+            == KreonBoldFontChoice.NativeChineseWithNativeEnglish;
 
     private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
     {
@@ -343,8 +346,9 @@ internal static class SharedFontThemeManager
     };
 
     private static bool SelectedBitterUsesNativeChineseFallback =>
-        StS2ZhFontConfig.BitterFont
-        == BitterFontChoice.NativeChineseWithNativeEnglish;
+        StS2ZhFontConfig.UseNativeEnglishCharacters
+        || StS2ZhFontConfig.BitterFont
+            == BitterFontChoice.NativeChineseWithNativeEnglish;
 
     internal static void SynchronizeLanguage(string language)
     {
@@ -826,7 +830,6 @@ internal static class SharedFontThemeManager
         Font? nativeFallback = null;
         FontFile? replacement = null;
         Font fallback;
-        bool useFallback;
         if (selection.Mode == FontSelectionMode.NativeChineseFallback)
         {
             // Native Chinese + native English is composed per control, using
@@ -865,7 +868,8 @@ internal static class SharedFontThemeManager
             return null;
         }
 
-        useFallback = ShouldUseFallback(spec.ChoiceGroup, replacementFilename);
+        bool useFallback = selection.Mode
+            == FontSelectionMode.ReplacementWithNativeEnglish;
         fallback = CreateFallbackFont(
             spec.ChoiceGroup,
             replacementFilename,
@@ -909,7 +913,7 @@ internal static class SharedFontThemeManager
 
         if (mutation.UseFallback)
         {
-            mutation.Target.Fallbacks = AddCustomFallback(
+            mutation.Target.Fallbacks = AddReplacementFallback(
                 mutation.EffectiveOriginalFallbacks,
                 mutation.Fallback
                     ?? throw new InvalidOperationException(
@@ -1134,16 +1138,18 @@ internal static class SharedFontThemeManager
 
     private static FontSelection ResolveSelection(
         string? replacementFilename,
-        bool useNativeChineseFallback)
+        bool useNativeEnglishCharacters)
     {
         if (replacementFilename is not null)
         {
             return new FontSelection(
-                FontSelectionMode.Replacement,
+                useNativeEnglishCharacters
+                    ? FontSelectionMode.ReplacementWithNativeEnglish
+                    : FontSelectionMode.Replacement,
                 replacementFilename);
         }
 
-        return useNativeChineseFallback
+        return useNativeEnglishCharacters
             ? new FontSelection(FontSelectionMode.NativeChineseFallback, null)
             : FontSelection.None;
     }
@@ -1157,20 +1163,6 @@ internal static class SharedFontThemeManager
             FontChoiceGroup.Spectral => SelectedSpectralUsesNativeChineseFallback,
             _ => false,
         };
-
-    private static bool ShouldUseFallback(
-        FontChoiceGroup choiceGroup,
-        string replacementFilename)
-    {
-        if (CustomFontStorage.IsCustomSourceKey(replacementFilename))
-        {
-            return true;
-        }
-
-        // Keep Kreon as the primary face and provide the selected CJK face
-        // through Godot's native fallback chain in both configurations.
-        return choiceGroup is FontChoiceGroup.KreonRegular or FontChoiceGroup.KreonBold;
-    }
 
     private static Font CreateFallbackFont(
         FontChoiceGroup choiceGroup,
@@ -1348,6 +1340,7 @@ internal static class SharedFontThemeManager
     {
         None,
         Replacement,
+        ReplacementWithNativeEnglish,
         NativeChineseFallback,
     }
 
@@ -1415,7 +1408,7 @@ internal static class SharedFontThemeManager
         return copy;
     }
 
-    private static Godot.Collections.Array<Font> AddCustomFallback(
+    private static Godot.Collections.Array<Font> AddReplacementFallback(
         Godot.Collections.Array<Font>? originalFallbacks,
         Font replacement,
         Font? nativeFallback)

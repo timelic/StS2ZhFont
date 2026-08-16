@@ -226,13 +226,12 @@ internal static class SharedThemeFontControlPatch
             return true;
         }
 
-        bool useFallback = CustomFontStorage.IsCustomSourceKey(replacementFilename);
+        bool useFallback = SharedFontThemeManager.SelectedSpectralUsesNativeChineseFallback;
         Font? baseFont = replacement;
         if (useFallback)
         {
-            // Custom fonts are Chinese fallbacks elsewhere in the shared
-            // theme. Keep that behavior for the title's baseline-adjusted
-            // variation too, so its Latin text still comes from Spectral.
+            // Keep the selected Chinese face as a fallback so Latin text and
+            // digits continue to come from the game's original English face.
             baseFont = inheritedFont;
         }
 
@@ -261,10 +260,10 @@ internal static class SharedThemeFontControlPatch
             fallbacks.Add(replacement);
         }
 
-        // Directly replaced title fonts also need the current locale's native
-        // face for characters outside the bundled subset. Custom fonts keep
-        // the selected replacement first so the original Latin face remains
-        // the primary font.
+        // Always keep the current locale's native face available for
+        // characters outside the bundled subset. When native English is
+        // enabled, the selected replacement is the first fallback so the
+        // original Latin face remains primary.
         Font? nativeFallback = SharedFontThemeManager.GetNativeChineseFallback(FontType.Bold);
         if (nativeFallback is not null && !fallbacks.Contains(nativeFallback))
         {
