@@ -55,7 +55,7 @@ internal static class RichTextCjkSpacing
     internal static string AddFallbackSpacing(string text)
     {
         if (string.IsNullOrEmpty(text)
-            || !StS2ZhFontConfig.EnableFontSpacingOptimization
+            || !FontSettingsState.EnableFontSpacingOptimization
             || !SharedFontThemeManager.IsSupportedChineseLanguage(
                 LocManager.Instance?.Language)
             || !MayContainCjkBoundary(text))

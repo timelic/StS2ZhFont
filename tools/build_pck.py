@@ -49,8 +49,12 @@ def build_pck(
     output: Path,
     prefix: str,
     excludes: tuple[str, ...] = (),
+    extras: tuple[str, ...] = (),
 ) -> None:
     files = collect_files(source, prefix, excludes)
+    for extra in extras:
+        path, relative = extra.rsplit(":", 1)
+        files.append((f"{prefix}/{relative}", Path(path).read_bytes()))
     header_size = 4 * 6 + 8 + 8 + 16 * 4
     file_base = align(header_size, PCK_ALIGNMENT)
 
@@ -105,8 +109,9 @@ def main() -> None:
         default=[],
         help="Relative source path or fnmatch pattern to omit from the PCK.",
     )
+    parser.add_argument("--extra-file", action="append", default=[])
     args = parser.parse_args()
-    build_pck(args.source, args.output, args.prefix.strip("/"), tuple(args.exclude))
+    build_pck(args.source, args.output, args.prefix.strip("/"), tuple(args.exclude), tuple(args.extra_file))
 
 
 if __name__ == "__main__":

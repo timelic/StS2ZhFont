@@ -287,67 +287,67 @@ internal static class SharedFontThemeManager
         return false;
     }
 
-    internal static string? SelectedSpectralReplacementFilename => StS2ZhFontConfig.SpectralFont switch
+    internal static string? SelectedSpectralReplacementFilename => FontSettingsState.SpectralFont switch
     {
         SpectralFontChoice.GameDefault => null,
         SpectralFontChoice.SiYuanYingSong => "CorpSrcWinSong-0.400.woff",
         SpectralFontChoice.NanXiChuXiaSong => "NanXiChuXiaSong-Shifted.woff",
         SpectralFontChoice.ChillJinShuSong => "ChillJinshuSong-CompactRegular.woff",
         SpectralFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
-            StS2ZhFontConfig.SpectralCustomFont),
+            FontSettingsState.SpectralCustomFont),
         SpectralFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "CorpSrcWinSong-0.400.woff",
     };
 
     internal static bool SelectedSpectralUsesNativeChineseFallback =>
-        StS2ZhFontConfig.UseNativeEnglishCharacters
-        || StS2ZhFontConfig.SpectralFont
+        FontSettingsState.UseNativeEnglishCharacters
+        || FontSettingsState.SpectralFont
             == SpectralFontChoice.NativeChineseWithNativeEnglish;
 
-    private static string? SelectedKreonRegularReplacementFilename => StS2ZhFontConfig.KreonRegularFont switch
+    private static string? SelectedKreonRegularReplacementFilename => FontSettingsState.KreonRegularFont switch
     {
         KreonRegularFontChoice.GameDefault => null,
         KreonRegularFontChoice.ZhenKai => "ZhenKai_GBK-Regular.ttf",
         KreonRegularFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
         KreonRegularFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
-            StS2ZhFontConfig.KreonRegularCustomFont),
+            FontSettingsState.KreonRegularCustomFont),
         KreonRegularFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "ZhenKai_GBK-Regular.ttf",
     };
 
     private static bool SelectedKreonRegularUsesNativeChineseFallback =>
-        StS2ZhFontConfig.UseNativeEnglishCharacters
-        || StS2ZhFontConfig.KreonRegularFont
+        FontSettingsState.UseNativeEnglishCharacters
+        || FontSettingsState.KreonRegularFont
             == KreonRegularFontChoice.NativeChineseWithNativeEnglish;
 
-    private static string? SelectedKreonBoldReplacementFilename => StS2ZhFontConfig.KreonBoldFont switch
+    private static string? SelectedKreonBoldReplacementFilename => FontSettingsState.KreonBoldFont switch
     {
         KreonBoldFontChoice.GameDefault => null,
         KreonBoldFontChoice.TsangerJinKai => "TsangerJinKai02-W05.ttf",
         KreonBoldFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
-            StS2ZhFontConfig.KreonBoldCustomFont),
+            FontSettingsState.KreonBoldCustomFont),
         KreonBoldFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "TsangerJinKai02-W05.ttf",
     };
 
     private static bool SelectedKreonBoldUsesNativeChineseFallback =>
-        StS2ZhFontConfig.UseNativeEnglishCharacters
-        || StS2ZhFontConfig.KreonBoldFont
+        FontSettingsState.UseNativeEnglishCharacters
+        || FontSettingsState.KreonBoldFont
             == KreonBoldFontChoice.NativeChineseWithNativeEnglish;
 
-    private static string? SelectedBitterReplacementFilename => StS2ZhFontConfig.BitterFont switch
+    private static string? SelectedBitterReplacementFilename => FontSettingsState.BitterFont switch
     {
         BitterFontChoice.GameDefault => null,
         BitterFontChoice.SweiSpringSugar => "SweiSpringCJKsc-SemiBold-GB2312.woff",
         BitterFontChoice.Custom => CustomFontStorage.GetSourceKeyOrNull(
-            StS2ZhFontConfig.BitterCustomFont),
+            FontSettingsState.BitterCustomFont),
         BitterFontChoice.NativeChineseWithNativeEnglish => null,
         _ => "SweiSpringCJKsc-SemiBold-GB2312.woff",
     };
 
     private static bool SelectedBitterUsesNativeChineseFallback =>
-        StS2ZhFontConfig.UseNativeEnglishCharacters
-        || StS2ZhFontConfig.BitterFont
+        FontSettingsState.UseNativeEnglishCharacters
+        || FontSettingsState.BitterFont
             == BitterFontChoice.NativeChineseWithNativeEnglish;
 
     internal static void SynchronizeLanguage(string language)
@@ -361,7 +361,7 @@ internal static class SharedFontThemeManager
 
         if (!hasAppliedFontSpacingOptimization)
         {
-            appliedFontSpacingOptimization = StS2ZhFontConfig.EnableFontSpacingOptimization;
+            appliedFontSpacingOptimization = FontSettingsState.EnableFontSpacingOptimization;
             hasAppliedFontSpacingOptimization = true;
         }
 
@@ -369,7 +369,7 @@ internal static class SharedFontThemeManager
         {
             if (IsTraditionalChineseLanguage(language))
             {
-                StS2ZhFontConfig.NormalizeTraditionalChineseOptions();
+                FontSettingsState.NormalizeTraditionalChineseOptions();
             }
 
             string normalizedLanguage = IsTraditionalChineseLanguage(language)
@@ -521,7 +521,7 @@ internal static class SharedFontThemeManager
             // Config reloads (including BaseLib's Restore Defaults action) can
             // restore the Simplified-only enum value without a locale change.
             // Normalize it before capturing selections or refreshing fonts.
-            StS2ZhFontConfig.NormalizeTraditionalChineseOptions();
+            FontSettingsState.NormalizeTraditionalChineseOptions();
         }
 
         if (!IsSupportedChineseLanguage(language))
@@ -601,7 +601,7 @@ internal static class SharedFontThemeManager
 
     private static bool UpdateFontSpacingOptimizationState()
     {
-        bool current = StS2ZhFontConfig.EnableFontSpacingOptimization;
+        bool current = FontSettingsState.EnableFontSpacingOptimization;
         bool changed = hasAppliedFontSpacingOptimization
             && appliedFontSpacingOptimization != current;
         appliedFontSpacingOptimization = current;
@@ -611,7 +611,7 @@ internal static class SharedFontThemeManager
 
     private static bool UpdateUiLayoutAdaptiveOptimizationState()
     {
-        bool current = StS2ZhFontConfig.EnableUiLayoutAdaptiveOptimization;
+        bool current = FontSettingsState.EnableUiLayoutAdaptiveOptimization;
         bool changed = hasAppliedUiLayoutAdaptiveOptimization
             && appliedUiLayoutAdaptiveOptimization != current;
         appliedUiLayoutAdaptiveOptimization = current;
@@ -1198,7 +1198,7 @@ internal static class SharedFontThemeManager
     {
         // FontFile setters invalidate their own RIDs. The FontFile is still
         // unused when first loaded, so no separate cache clear is needed.
-        fontFile.MultichannelSignedDistanceField = StS2ZhFontConfig.EnableMsdfOptimization;
+        fontFile.MultichannelSignedDistanceField = FontSettingsState.EnableMsdfOptimization;
         fontFile.MsdfPixelRange = Math.Max(fontFile.MsdfPixelRange, TargetMsdfPixelRange);
         fontFile.MsdfSize = Math.Max(fontFile.MsdfSize, TargetMsdfSize);
     }

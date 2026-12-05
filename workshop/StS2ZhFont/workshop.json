@@ -2,8 +2,8 @@
   "title": "铁画银钩 | 细致地优化中文字体",
   "description": "让《杀戮尖塔 2》的简体中文和繁体中文界面保留原有的英文字体风格。\n\n- 本 Mod 会识别控件原本使用的英文字体家族，并为中文选择相应字体；同时启用 MSDF 渲染，使高分辨率下的笔画更清晰。\n- 支持简体中文（zhs）和繁体中文（zht）。\n- 可在 BaseLib 的模组配置页分别选择标题字体、Kreon Regular、Kreon Bold、正文斜体字体；每一类都可以恢复游戏默认字体。\n- 支持为每个字体角色导入 TTF、OTF、WOFF 或 WOFF2 自定义字体；字体仅保存在本机，不随创意工坊上传。\n- 自定义字体会保留当前语言的游戏原生中文 fallback。\n- 标题字体可选择司源赢宋、南西初夏宋(更窄)、寒蝉锦书宋(更宽)或游戏默认字体；繁中设置页不显示司源赢宋，旧配置会自动改为寒蝉锦书宋。\n- 设置页还可以开关 MSDF 字体显示优化和字间距优化。\n- 完整保留英文的数字、字母和符号字体，搭配中文字体，获得更原汁原味的游戏体验。\n- 仅影响中文和字体渲染，不修改文本、数值或玩法。\n- 依赖 BaseLib。\n\nP.S. 请勿与其他替换中文字体的 Mod 同时启用。若遇显示异常，请附上 godot.log 和界面截图反馈。\n\nBundled fonts: Swei Spring CJK, LXGW ZhenKai, TsangerJinKai02, NanXiChuXiaSong, SiYuanYingSong, and ChillJinshuSong. Kreon is supplied by the game and is not redistributed by this Mod. License notices are included in the Mod files.\n\n[更新历史]\n260816：修复场景切换后自定义字体失效；优化自适应界面布局和部分 UI 文本。\n260815：新增繁体中文支持；繁中设置自动将司源赢宋改为寒蝉锦书宋。\n260815：修复了商店数字过大的bug。\n260815：极大程度改善游戏打开速度。\n260814：新增每个字体角色的自定义字体导入，支持 TTF、OTF、WOFF 或 WOFF2；自定义字体仅保存在本机。\n260814：拆分 Kreon Regular 与 Kreon Bold 字体设置；Kreon Regular/Bold 均试用仓耳今楷02 W05，并保留 MSDF 优化开关。",
   "visibility": "public",
-  "changeNote": "v1.1.2：修复古代名字横幅在进入动画和对话布局之间切换时的标题位置；语言切换后自动刷新横幅布局。",
+  "changeNote": "v1.1.3：将 BaseLib 改为可选依赖；未安装 BaseLib 时直接以默认方案生效，安装 BaseLib 3.4.4+ 后自动启用设置菜单。",
   "tags": [],
-  "dependencies": [3737335127],
+  "dependencies": [],
   "contentDescriptors": []
 }

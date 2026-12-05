@@ -7,101 +7,58 @@ using System.Reflection;
 
 namespace StS2ZhFont;
 
-internal enum SpectralFontChoice
-{
-    GameDefault = 0,
-    NativeChineseWithNativeEnglish = 1,
-    SiYuanYingSong = 2,
-    NanXiChuXiaSong = 3,
-    ChillJinShuSong = 4,
-    Custom = 5,
-}
-
-internal enum KreonRegularFontChoice
-{
-    GameDefault = 0,
-    NativeChineseWithNativeEnglish = 1,
-    ZhenKai = 2,
-    TsangerJinKai = 3,
-    Custom = 4,
-}
-
-internal enum KreonBoldFontChoice
-{
-    GameDefault = 0,
-    NativeChineseWithNativeEnglish = 1,
-    TsangerJinKai = 2,
-    Custom = 3,
-}
-
-internal enum BitterFontChoice
-{
-    GameDefault = 0,
-    NativeChineseWithNativeEnglish = 1,
-    SweiSpringSugar = 2,
-    Custom = 3,
-}
-
-internal enum CustomFontSlot
-{
-    Spectral,
-    KreonRegular,
-    KreonBold,
-    Bitter,
-}
-
 internal sealed class StS2ZhFontConfig : SimpleModConfig
 {
     private static StS2ZhFontConfig? instance;
 
-    public static SpectralFontChoice SpectralFont { get; set; } = SpectralFontChoice.SiYuanYingSong;
+    public static SpectralFontChoice SpectralFont { get => FontSettingsState.SpectralFont; set => FontSettingsState.SpectralFont = value; }
 
     [ConfigVisibleIf(nameof(SpectralFont), SpectralFontChoice.Custom)]
     [ConfigButton("SelectFontFile")]
     private static void SelectSpectralCustomFont(ModConfig config) =>
-        CustomFontStorage.OpenPicker(CustomFontSlot.Spectral, config);
+        OpenCustomFontPicker(CustomFontSlot.Spectral, config);
 
-    public static KreonRegularFontChoice KreonRegularFont { get; set; } = KreonRegularFontChoice.ZhenKai;
+    public static KreonRegularFontChoice KreonRegularFont { get => FontSettingsState.KreonRegularFont; set => FontSettingsState.KreonRegularFont = value; }
 
     [ConfigVisibleIf(nameof(KreonRegularFont), KreonRegularFontChoice.Custom)]
     [ConfigButton("SelectFontFile")]
     private static void SelectKreonRegularCustomFont(ModConfig config) =>
-        CustomFontStorage.OpenPicker(CustomFontSlot.KreonRegular, config);
+        OpenCustomFontPicker(CustomFontSlot.KreonRegular, config);
 
-    public static KreonBoldFontChoice KreonBoldFont { get; set; } = KreonBoldFontChoice.TsangerJinKai;
+    public static KreonBoldFontChoice KreonBoldFont { get => FontSettingsState.KreonBoldFont; set => FontSettingsState.KreonBoldFont = value; }
 
     [ConfigVisibleIf(nameof(KreonBoldFont), KreonBoldFontChoice.Custom)]
     [ConfigButton("SelectFontFile")]
     private static void SelectKreonBoldCustomFont(ModConfig config) =>
-        CustomFontStorage.OpenPicker(CustomFontSlot.KreonBold, config);
+        OpenCustomFontPicker(CustomFontSlot.KreonBold, config);
 
-    public static BitterFontChoice BitterFont { get; set; } = BitterFontChoice.SweiSpringSugar;
+    public static BitterFontChoice BitterFont { get => FontSettingsState.BitterFont; set => FontSettingsState.BitterFont = value; }
 
     [ConfigVisibleIf(nameof(BitterFont), BitterFontChoice.Custom)]
     [ConfigButton("SelectFontFile")]
     private static void SelectBitterCustomFont(ModConfig config) =>
-        CustomFontStorage.OpenPicker(CustomFontSlot.Bitter, config);
+        OpenCustomFontPicker(CustomFontSlot.Bitter, config);
 
-    public static bool UseNativeEnglishCharacters { get; set; } = true;
+    public static bool UseNativeEnglishCharacters { get => FontSettingsState.UseNativeEnglishCharacters; set => FontSettingsState.UseNativeEnglishCharacters = value; }
 
-    public static bool EnableMsdfOptimization { get; set; } = true;
+    public static bool EnableMsdfOptimization { get => FontSettingsState.EnableMsdfOptimization; set => FontSettingsState.EnableMsdfOptimization = value; }
 
-    public static bool EnableUiLayoutAdaptiveOptimization { get; set; } = true;
-
-    [ConfigHideInUI]
-    public static bool EnableFontSpacingOptimization { get; set; } = true;
+    public static bool EnableUiLayoutAdaptiveOptimization { get => FontSettingsState.EnableUiLayoutAdaptiveOptimization; set => FontSettingsState.EnableUiLayoutAdaptiveOptimization = value; }
 
     [ConfigHideInUI]
-    public static string SpectralCustomFont { get; set; } = string.Empty;
+    public static bool EnableFontSpacingOptimization { get => FontSettingsState.EnableFontSpacingOptimization; set => FontSettingsState.EnableFontSpacingOptimization = value; }
 
     [ConfigHideInUI]
-    public static string KreonRegularCustomFont { get; set; } = string.Empty;
+    public static string SpectralCustomFont { get => FontSettingsState.SpectralCustomFont; set => FontSettingsState.SpectralCustomFont = value; }
 
     [ConfigHideInUI]
-    public static string KreonBoldCustomFont { get; set; } = string.Empty;
+    public static string KreonRegularCustomFont { get => FontSettingsState.KreonRegularCustomFont; set => FontSettingsState.KreonRegularCustomFont = value; }
 
     [ConfigHideInUI]
-    public static string BitterCustomFont { get; set; } = string.Empty;
+    public static string KreonBoldCustomFont { get => FontSettingsState.KreonBoldCustomFont; set => FontSettingsState.KreonBoldCustomFont = value; }
+
+    [ConfigHideInUI]
+    public static string BitterCustomFont { get => FontSettingsState.BitterCustomFont; set => FontSettingsState.BitterCustomFont = value; }
 
     private Control? customFontWarningControl;
     private EventHandler? customFontWarningChangedHandler;
@@ -159,57 +116,8 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
         });
     }
 
-    internal static void NormalizeLegacyNativeEnglishOptions()
-    {
-        bool migrated = false;
-        if ((int)SpectralFont == 1)
-        {
-            SpectralFont = SpectralFontChoice.GameDefault;
-            migrated = true;
-        }
-
-        if ((int)KreonRegularFont == 1)
-        {
-            KreonRegularFont = KreonRegularFontChoice.GameDefault;
-            migrated = true;
-        }
-
-        if ((int)KreonBoldFont == 1)
-        {
-            KreonBoldFont = KreonBoldFontChoice.GameDefault;
-            migrated = true;
-        }
-
-        if ((int)BitterFont == 1)
-        {
-            BitterFont = BitterFontChoice.GameDefault;
-            migrated = true;
-        }
-
-        if (!migrated)
-        {
-            return;
-        }
-
-        UseNativeEnglishCharacters = true;
-        instance?.Save();
-        GD.Print("[StS2ZhFont] Migrated the legacy native-Chinese/native-English font selections to the global option.");
-    }
-
-    internal static void NormalizeTraditionalChineseOptions()
-    {
-        if (SpectralFont != SpectralFontChoice.SiYuanYingSong)
-        {
-            return;
-        }
-
-        // SiYuanYingSong is missing a substantial part of the game's
-        // Traditional Chinese vocabulary. Persist the safe replacement so the
-        // settings page and the active runtime selection stay in agreement.
-        SpectralFont = SpectralFontChoice.ChillJinShuSong;
-        instance?.Save();
-        GD.Print("[StS2ZhFont] Traditional Chinese does not support SiYuanYingSong; switched title font to ChillJinshuSong.");
-    }
+    internal static void NormalizeLegacyNativeEnglishOptions() => FontSettingsState.NormalizeLegacyNativeEnglishOptions(instance is null ? null : instance.Save);
+    internal static void NormalizeTraditionalChineseOptions() => FontSettingsState.NormalizeTraditionalChineseOptions(instance is null ? null : instance.Save);
 
     private void AddFontSpacingOption(Control optionContainer)
     {
@@ -247,6 +155,17 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
         return true;
     }
 
+    private static void OpenCustomFontPicker(CustomFontSlot slot, ModConfig config) =>
+        CustomFontStorage.OpenPicker(
+            slot,
+            config.Save,
+            config.ConfigReloaded,
+            static message =>
+            {
+                ModConfig.ModConfigLogger.Error(message);
+                Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
+            });
+
     private NConfigOptionRow CreateCustomFontButtonRow(
         string rowLabelKey,
         CustomFontSlot slot,
@@ -254,7 +173,7 @@ internal sealed class StS2ZhFontConfig : SimpleModConfig
     {
         NConfigButton button = CreateRawButtonControl(
             GetLabelText("SelectFontFile"),
-            () => CustomFontStorage.OpenPicker(slot, config));
+            () => OpenCustomFontPicker(slot, config));
         button.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 

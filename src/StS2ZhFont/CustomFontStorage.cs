@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using BaseLib.Config;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
 
@@ -24,22 +23,31 @@ internal static class CustomFontStorage
         "StS2ZhFont",
         "fonts");
 
-    internal static void OpenPicker(CustomFontSlot slot, ModConfig config)
+    internal static void OpenPicker(
+        CustomFontSlot slot,
+        Action save,
+        Action reload,
+        Action<string>? reportError = null)
     {
         FontApplicationLoading.Run(
             FontApplicationLoading.GetLocalizedText(
                 "STS2ZHFONT-CUSTOM_FONT_DIALOG_LOADING.title",
                 "Opening font picker"),
-            () => OpenPickerCore(slot, config));
+            () => OpenPickerCore(slot, save, reload, reportError));
     }
 
-    private static void OpenPickerCore(CustomFontSlot slot, ModConfig config)
+    private static void OpenPickerCore(
+        CustomFontSlot slot,
+        Action save,
+        Action reload,
+        Action<string>? reportError)
     {
         SceneTree? tree = Engine.GetMainLoop() as SceneTree;
         if (tree?.Root is null)
         {
-            ModConfig.ModConfigLogger.Error(
-                "[StS2ZhFont] Cannot open the font picker because the scene tree is unavailable.");
+            ReportError(
+                "[StS2ZhFont] Cannot open the font picker because the scene tree is unavailable.",
+                reportError);
             return;
         }
 
@@ -80,7 +88,7 @@ internal static class CustomFontStorage
         {
             CloseDialog();
 
-            QueueImportAndApply(slot, selectedPath, config);
+            QueueImportAndApply(slot, selectedPath, save, reload, reportError);
         };
 
         PopupDialog(tree, dialog);
@@ -89,7 +97,9 @@ internal static class CustomFontStorage
     private static void QueueImportAndApply(
         CustomFontSlot slot,
         string selectedPath,
-        ModConfig config)
+        Action save,
+        Action reload,
+        Action<string>? reportError)
     {
         string? storedFilename = null;
         bool failed = false;
@@ -109,9 +119,9 @@ internal static class CustomFontStorage
                     catch (Exception exception)
                     {
                         failed = true;
-                        ModConfig.ModConfigLogger.Error(
-                            $"[StS2ZhFont] Could not import the selected font: {exception.Message}");
-                        Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
+                        ReportError(
+                            $"[StS2ZhFont] Could not import the selected font: {exception.Message}",
+                            reportError);
                     }
                 })),
             (
@@ -126,12 +136,12 @@ internal static class CustomFontStorage
                     try
                     {
                         SetSelectedFont(slot, storedFilename);
-                        config.Save();
+                        save();
                     }
                     catch (Exception exception)
                     {
                         failed = true;
-                        ReportApplyFailure(exception);
+                        ReportApplyFailure(exception, reportError);
                     }
                 })),
             (
@@ -145,12 +155,12 @@ internal static class CustomFontStorage
 
                     try
                     {
-                        config.ConfigReloaded();
+                        reload();
                     }
                     catch (Exception exception)
                     {
                         failed = true;
-                        ReportApplyFailure(exception);
+                        ReportApplyFailure(exception, reportError);
                     }
                 })),
             (
@@ -161,15 +171,26 @@ internal static class CustomFontStorage
         });
     }
 
-    private static void ReportApplyFailure(Exception exception)
+    private static void ReportApplyFailure(Exception exception, Action<string>? reportError)
     {
         // The file and config value may already be persisted at this point.
         // Report a runtime refresh failure accurately instead of mislabeling
         // it as an import/validation error.
-        ModConfig.ModConfigLogger.Error(
+        ReportError(
             "[StS2ZhFont] Font imported and saved, but the live font "
-            + $"refresh failed: {exception.Message}");
-        Callable.From(ModConfig.ShowAndClearPendingErrors).CallDeferred();
+            + $"refresh failed: {exception.Message}",
+            reportError);
+    }
+
+    private static void ReportError(string message, Action<string>? reportError)
+    {
+        if (reportError is not null)
+        {
+            reportError(message);
+            return;
+        }
+
+        GD.PrintErr(message);
     }
 
     private static void PopupDialog(SceneTree tree, FileDialog dialog)
@@ -359,20 +380,20 @@ internal static class CustomFontStorage
         switch (slot)
         {
             case CustomFontSlot.Spectral:
-                StS2ZhFontConfig.SpectralCustomFont = storedFilename;
-                StS2ZhFontConfig.SpectralFont = SpectralFontChoice.Custom;
+                FontSettingsState.SpectralCustomFont = storedFilename;
+                FontSettingsState.SpectralFont = SpectralFontChoice.Custom;
                 break;
             case CustomFontSlot.KreonRegular:
-                StS2ZhFontConfig.KreonRegularCustomFont = storedFilename;
-                StS2ZhFontConfig.KreonRegularFont = KreonRegularFontChoice.Custom;
+                FontSettingsState.KreonRegularCustomFont = storedFilename;
+                FontSettingsState.KreonRegularFont = KreonRegularFontChoice.Custom;
                 break;
             case CustomFontSlot.KreonBold:
-                StS2ZhFontConfig.KreonBoldCustomFont = storedFilename;
-                StS2ZhFontConfig.KreonBoldFont = KreonBoldFontChoice.Custom;
+                FontSettingsState.KreonBoldCustomFont = storedFilename;
+                FontSettingsState.KreonBoldFont = KreonBoldFontChoice.Custom;
                 break;
             case CustomFontSlot.Bitter:
-                StS2ZhFontConfig.BitterCustomFont = storedFilename;
-                StS2ZhFontConfig.BitterFont = BitterFontChoice.Custom;
+                FontSettingsState.BitterCustomFont = storedFilename;
+                FontSettingsState.BitterFont = BitterFontChoice.Custom;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(slot), slot, null);

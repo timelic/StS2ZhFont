@@ -1,4 +1,3 @@
-using BaseLib.Config;
 using Godot;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.addons.mega_text;
@@ -162,7 +161,8 @@ internal static class FontApplicationLoading
         };
         margin.AddChild(content);
 
-        MegaRichTextLabel label = ModConfig.CreateRawLabelControl(message, 30);
+        MegaRichTextLabel label = new() { Text = message, BbcodeEnabled = true, ScrollActive = false, AutoSizeEnabled = false, MouseFilter = Control.MouseFilterEnum.Ignore, FocusMode = Control.FocusModeEnum.None };
+        label.AddThemeFontSizeOverride("normal_font_size", 30);
         label.Name = "Message";
         label.CustomMinimumSize = new Vector2(0, 56);
         label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

@@ -106,12 +106,12 @@ internal static class AncientNameBannerLayoutPatch
 
     private static float GetTitleVerticalOffset(bool isLowerLeftLayout)
     {
-        if (!StS2ZhFontConfig.EnableUiLayoutAdaptiveOptimization)
+        if (!FontSettingsState.EnableUiLayoutAdaptiveOptimization)
         {
             return 0f;
         }
 
-        return StS2ZhFontConfig.SpectralFont switch
+        return FontSettingsState.SpectralFont switch
         {
             SpectralFontChoice.SiYuanYingSong => isLowerLeftLayout ? -15f : 12f,
             SpectralFontChoice.NanXiChuXiaSong => isLowerLeftLayout ? -9f : 12f,
